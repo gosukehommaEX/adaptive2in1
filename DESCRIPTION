@@ -1,0 +1,36 @@
+Package: adaptive2in1
+Type: Package
+Title: Design and Analysis of 2-in-1 Adaptive Phase 2/3 Designs
+Version: 0.1.0
+Authors@R: person(
+    given   = "Gosuke",
+    family  = "Homma",
+    role    = c("aut", "cre"),
+    email   = "my.name.is.gosuke@gmail.com",
+    comment = c(ORCID = "0000-0002-6854-5627")
+  )
+Description: Evaluates and analyzes 2-in-1 adaptive designs, in which an
+    ongoing Phase 2 trial is either kept as a Phase 2 trial or expanded into a
+    Phase 3 trial according to an interim decision. The type I error rate, the
+    power, the probability of expansion, the expected sample size and the
+    required sample size are computed from the joint normal distribution of the
+    test statistics for the interim decision and the two final analyses, with
+    exact calculations for binary endpoints and patient-level simulation for
+    checking. Point estimates and confidence intervals that adjust for the
+    interim decision are also provided. The design follows Chen, Anderson,
+    Mehrotra, Rubin and Tse (2018) <doi:10.1016/j.cct.2017.09.006>.
+License: GPL (>= 2)
+URL: https://github.com/gosukehommaEX/adaptive2in1
+BugReports: https://github.com/gosukehommaEX/adaptive2in1/issues
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Depends:
+    R (>= 4.1.0)
+Imports:
+    stats
+Suggests:
+    knitr,
+    rmarkdown,
+    testthat (>= 3.1.5)
+VignetteBuilder: knitr
+Config/testthat/edition: 3

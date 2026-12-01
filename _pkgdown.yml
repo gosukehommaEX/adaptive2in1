@@ -1,0 +1,7 @@
+url: https://gosukehommaEX.github.io/adaptive2in1/
+template:
+  bootstrap: 5
+reference:
+  - title: Main functions
+    contents:
+      - template_example
