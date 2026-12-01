@@ -1,0 +1,7 @@
+"item","published","package","difference","verdict"
+"Phase 2 critical hazard ratio (70 events)",0.67,0.674896979567943,0.00489697956794299,"PASS"
+"Phase 3 critical hazard ratio (330 deaths)",0.81,0.806171542596964,-0.00382845740303583,"PASS"
+"Phase 2 power with 70 events",0.8,0.804022675501268,0.00402267550126845,"PASS"
+"Phase 3 power with 330 deaths",0.9,0.900534289927567,0.000534289927566878,"PASS"
+"Figure 1: type I error rate, standardized cutpoint -10",0.025,0.025,3.12250225675825e-17,"PASS"
+"Figure 1: type I error rate, standardized cutpoint 10",0.025,0.025,3.12250225675825e-17,"PASS"

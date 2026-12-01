@@ -1,4 +1,16 @@
 # adaptive2in1 0.1.0
 
 * Initial version.
-* `template_example()` [[what the first function computes]].
+* `endpoint_continuous()`, `endpoint_binary()` and `endpoint_tte()` specify
+  the endpoints, and `design_2in1()` specifies a 2-in-1 design with the same
+  or different endpoints at the interim and the final analyses.
+* `oc_2in1()` computes the probability of expansion, the power through each
+  path and the expected sample size from the normal approximation or by
+  simulation; `type1_2in1()` computes the type I error rate, including the
+  maximum over a nuisance effect on the interim endpoint.
+* `cutpoint_2in1()` finds the cutpoint for a target probability of expansion
+  and `size_2in1()` the sample sizes for a target power.
+* `simulate_2in1()` simulates the design from patient-level data.
+* `analyze_2in1()` applies the interim decision and the final test, and
+  `estimate_2in1()` gives the naive, mean unbiased, median unbiased and
+  conditional bias adjusted estimates with confidence intervals.

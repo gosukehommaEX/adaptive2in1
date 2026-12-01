@@ -15,12 +15,81 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 library(adaptive2in1)
 ```
 
-[[Overview of the methods]]
+## The 2-in-1 design
+
+In the 2-in-1 design of Chen et al. (2018), an interim analysis of an
+endpoint X decides whether an ongoing Phase 2 trial stays a Phase 2 trial,
+whose final analysis tests the endpoint Y, or is expanded into a Phase 3
+trial, whose final analysis tests the endpoint Z on all patients. Each final
+analysis is tested at the full level. When the test statistic of X is more
+strongly correlated with that of Y than with that of Z, the overall type I
+error rate does not exceed the nominal level.
+
+## Specifying and evaluating a design
+
+The following design uses the same continuous endpoint (a standardized
+effect of 0.3) at all analyses, with 100 patients at the interim analysis,
+200 patients in the Phase 2 trial and 600 patients in the Phase 3 trial, and
+expands when the interim statistic is at least 1.5.
 
 ```{r}
-ci <- template_example(c(1.2, 0.8, 1.5, 1.1))
-ci
+des <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                   n = c(100, 200, 600), cutpoint = 1.5)
+oc <- oc_2in1(des)
+oc
+t1 <- type1_2in1(des)
 ```
 
-The numbers in the text are written with inline R code, never by hand: the
-lower limit is `r round(ci[1], 3)` and the upper limit is `r round(ci[2], 3)`.
+The probability of expansion is `r round(oc$prob_expand, 3)`, the overall
+power is `r round(oc$power, 3)` and the expected sample size is
+`r round(oc$expected_n)`. Under the null hypothesis the overall type I error
+rate is `r round(t1$type1, 4)`, below the one-sided level of 0.025.
+
+The normal approximation can be checked by patient-level simulation:
+
+```{r}
+sim <- oc_2in1(des, method = "simulation", nsim = 2000, seed = 1)
+```
+
+The simulated overall power is `r round(sim$power, 3)` with a Monte Carlo
+standard error of `r round(sim$mc_se[["power"]], 3)`.
+
+## A different interim endpoint
+
+When the interim decision uses another endpoint, its effect is a nuisance
+parameter under the null hypothesis, and `type1_2in1()` reports the maximum
+of the type I error rate over the standardized cutpoint.
+
+```{r}
+des_x <- design_2in1(y = endpoint_tte(hr = 0.7), n = c(100, 200, 400),
+                     x = endpoint_binary(p_trt = 0.4, p_ctl = 0.25),
+                     cutpoint = 1.5, stat_corr = c(xy = 0.4, xz = 0.3))
+t1_x <- type1_2in1(des_x)
+```
+
+Here the maximum type I error rate is `r round(t1_x$max_type1, 4)`.
+
+## Estimation after the trial
+
+```{r}
+est <- estimate_2in1(des, theta_x = 0.35, theta_final = 0.28)
+est
+```
+
+The trial expanded to Phase 3, where the naive estimate tends to
+overestimate the effect; the conditional bias adjusted estimate
+`r round(est$estimate[4], 3)` is smaller than the naive estimate
+`r round(est$estimate[1], 3)`.
+
+## References
+
+Chen C, Anderson K, Mehrotra DV, Rubin EH, Tse A (2018). A 2-in-1 adaptive
+phase 2/3 design for expedited oncology drug development. Contemporary
+Clinical Trials, 64, 238-242.
+
+Li W, Bai X, Deng Q, Liu F, Chen C (2021). Estimation of treatment effect in
+2-in-1 adaptive design and some of its extensions. Statistics in Medicine,
+40, 2556-2577.
+
+Bai X, Deng Q, Li W (2024). Conditional bias adjusted estimator of treatment
+effect in 2-in-1 adaptive design. Journal of Biopharmaceutical Statistics.

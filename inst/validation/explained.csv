@@ -1,1 +1,2 @@
-script,item,reason,evidence
+script,item,reason,evidence,reference
+validate_oc_simulation.R,binary_same|0|prob_expand,"The interim unpooled Wald statistic with 40 patients per arm is discrete, so the normal approximation of P(Z_X >= 1) is inaccurate under the null (p = 0.25 in both arms).","Exact enumeration over the two binomial counts (independent Python implementation) gives 0.1698; the simulation must agree with this value within 4 Monte Carlo SEs.",0.1698051435748355

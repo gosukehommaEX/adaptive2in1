@@ -2,6 +2,23 @@ url: https://gosukehommaEX.github.io/adaptive2in1/
 template:
   bootstrap: 5
 reference:
-  - title: Main functions
+  - title: Endpoints and designs
     contents:
-      - template_example
+      - endpoint_continuous
+      - endpoint_binary
+      - endpoint_tte
+      - design_2in1
+  - title: Operating characteristics
+    contents:
+      - oc_2in1
+      - type1_2in1
+      - cutpoint_2in1
+      - size_2in1
+      - simulate_2in1
+  - title: Analysis
+    contents:
+      - analyze_2in1
+      - estimate_2in1
+  - title: Print methods
+    contents:
+      - starts_with("print.")
