@@ -14,7 +14,8 @@ oc_2in1(
 )
 }
 \arguments{
-\item{design}{An object created by \code{\link{design_2in1}}.}
+\item{design}{An object created by \code{\link{design_2in1}} or
+\code{\link{design_kin1}}.}
 
 \item{theta}{Optional named numeric vector with elements \code{"x"},
 \code{"y"} and \code{"z"} giving effects (on the scale of the
@@ -24,7 +25,9 @@ endpoints. Missing elements keep the design values. Used only with
 instead. The information is not recomputed, so for a binary endpoint
 it stays that of the design proportions. With the weighted test of a
 design whose X, Y and Z are the same endpoint, give the same value to
-all three.}
+all three. For a design created by \code{\link{design_kin1}}, a
+numeric vector of means named by statistics, replacing those of the
+design.}
 
 \item{method}{\code{"normal"} (the default), \code{"simulation"} or
 \code{"exact"}. The exact calculation is not available with the
@@ -49,6 +52,18 @@ re-estimation), \code{method}, \code{mc_se} (Monte
 Carlo standard errors of the probabilities for a simulation, otherwise
 \code{NULL}), \code{test} (the test for \code{method = "exact"},
 otherwise \code{NULL}) and \code{design}.
+
+For a design created by \code{\link{design_kin1}}, an object of class
+\code{oc_kin1}: a list with the elements \code{paths} (a data frame
+with the columns \code{path}, \code{prob} (probability of taking the
+path), \code{reject} (probability of taking the path and rejecting at
+least one hypothesis) and \code{n}), \code{hypotheses} (a data frame
+with the rejection probability of each hypothesis), \code{power} (the
+probability of rejecting at least one hypothesis), \code{prob_no_path}
+(the probability that no path is taken), \code{expected_n} (the sum of
+\code{prob * n} over the paths, \code{NA} when a path has no \code{n}
+or when no path can be taken), \code{mean}, \code{method} and
+\code{design}.
 }
 \description{
 Computes the probability of expanding to Phase 3, the probabilities of a
@@ -92,6 +107,19 @@ tables with the same value of the statistic included (Homma and Yoshida,
 2026, Appendix A). The adaptive2in1binary package accumulates tied tables
 in their order instead, so its results for these two tests can differ
 slightly.
+
+For a design created by \code{\link{design_kin1}}, the probability of
+a path is a multivariate normal rectangle probability of the decision
+statistics, and the probability of rejecting at least one hypothesis on
+the path is \code{P(region) - P(region, T < b)}, where \code{T} are the
+test statistics of the path and \code{b} their boundaries (Chen et al.,
+2020; Fan et al., 2020). Rectangles are reduced to lower orthant
+probabilities, computed by \code{pnorm()} in one dimension, the TVPACK
+algorithm in two and three dimensions and the deterministic algorithm of
+Miwa et al. (2003) with 4097 grid points in four or more dimensions (all
+from the mvtnorm package; absolute error below 1e-5, usually below 1e-7,
+in the checks of \code{inst/validation/validate_kin1_engine.R}). Only
+\code{method = "normal"} is available.
 }
 \examples{
 des <- design_2in1(y = endpoint_continuous(delta = 0.3),
@@ -114,6 +142,19 @@ des_c <- design_2in1(y = endpoint_continuous(delta = 0.3),
                                     n_switch = 270))
 oc_2in1(des_c)
 
+# General design: dual primary endpoints after expansion (Fan et al.,
+# 2020, counterexample of Section 3.2, under the null hypothesis)
+s <- c("X", "Y", "Z1", "Z2")
+R <- matrix(c(1, 0.86, 0.86, 0.86, 0.86, 1, NA, NA, 0.86, NA, 1, 0.74,
+              0.86, NA, 0.74, 1), 4, dimnames = list(s, s))
+d <- design_kin1(corr = R, paths = list(
+  phase2 = path_kin1(region = list(X = c(-Inf, 2.35)),
+                     tests = c(Y = qnorm(0.975))),
+  phase3 = path_kin1(region = list(X = c(2.35, Inf)),
+                     tests = c(Z1 = qnorm(0.98), Z2 = qnorm(0.995)),
+                     hypothesis = c("H1", "H2"))))
+oc_2in1(d)
+
 }
 \references{
 Chen C, Anderson K, Mehrotra DV, Rubin EH, Tse A (2018). A 2-in-1 adaptive
@@ -135,4 +176,16 @@ Cui L, Hung HMJ, Wang SJ (2019). Commentary on "Applying CHW method to
 Li R, Wu L, Liu R, Lin J (2024). Flexible seamless 2-in-1 design with
 sample size adaptation. Journal of Biopharmaceutical Statistics.
 \doi{10.1080/10543406.2024.2330211}
+
+Chen C, Li W, Deng Q (2020). Extensions of the 2-in-1 adaptive design.
+Contemporary Clinical Trials, 95, 106053.
+\doi{10.1016/j.cct.2020.106053}
+
+Fan L, Zhao J, Li W (2020). The extension of 2-in-1 adaptive phase 2/3
+designs and its application in oncology clinical trials. Contemporary
+Clinical Trials, 98, 106148. \doi{10.1016/j.cct.2020.106148}
+
+Miwa T, Hayter AJ, Kuriki S (2003). The evaluation of general
+non-centred orthant probabilities. Journal of the Royal Statistical
+Society, Series B, 65(1), 223-234. \doi{10.1111/1467-9868.00382}
 }

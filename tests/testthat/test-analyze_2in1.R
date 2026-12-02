@@ -79,3 +79,59 @@ test_that("the final sample size is re-estimated from the interim statistic", {
   expect_equal(analyze_2in1(des_c, z_x = 1.5)$n_final, 1050)
   expect_equal(analyze_2in1(des_c, z_x = 3)$n_final, 200)
 })
+
+test_that("a general design takes the path of the observed decision", {
+  des <- fan_case_study()
+  res <- analyze_2in1(des, z_x = c(X = 0.5), z_final = c(Y = 2))
+  expect_s3_class(res, "analysis_kin1")
+  expect_identical(res$path, "phase2")
+  expect_true(res$reject)
+  expect_identical(res$rejected, "PFS")
+  # The cutpoint belongs to the upper interval
+  expect_identical(analyze_2in1(des, z_x = c(X = 0.86))$path, "phase3")
+  res3 <- analyze_2in1(des, z_x = c(X = 1),
+                       z_final = c(Z11 = 3, Z12 = 3, Z22 = 2.5))
+  expect_identical(res3$path, "phase3")
+  expect_identical(res3$tests$reject, c(FALSE, TRUE, TRUE, NA))
+  expect_identical(res3$rejected, c("PFS", "OS"))
+  # Only the first analysis of PFS done, below its boundary
+  res_na <- analyze_2in1(des, z_x = c(X = 1), z_final = c(Z11 = 3))
+  expect_true(is.na(res_na$reject))
+  expect_identical(res_na$rejected, character(0))
+  res_no <- analyze_2in1(des, z_x = c(X = 1),
+                         z_final = c(Z11 = 3, Z12 = 2, Z22 = 1, Z23 = 1.5))
+  expect_false(res_no$reject)
+})
+
+test_that("a complement region and no path are handled", {
+  r <- corr_pairs(c("X1", "X2", "Y", "Z"),
+                  c(X1.X2 = 0.4, X1.Y = 0.6, X2.Y = 0.5, X1.Z = 0.3,
+                    X2.Z = 0.25))
+  reg <- list(X1 = c(0.3, Inf), X2 = c(0.1, Inf))
+  des <- design_kin1(r, list(
+    stop = path_kin1(reg, complement = TRUE, tests = c(Y = 2)),
+    expand = path_kin1(reg, tests = c(Z = 2))))
+  expect_identical(analyze_2in1(des, z_x = c(X1 = 0.5, X2 = 0.5))$path,
+                   "expand")
+  expect_identical(analyze_2in1(des, z_x = c(X1 = 0.5, X2 = 0))$path,
+                   "stop")
+  des1 <- design_kin1(r[c("X1", "Z"), c("X1", "Z")],
+                      path_kin1(list(X1 = c(1, Inf)), tests = c(Z = 2)))
+  res <- analyze_2in1(des1, z_x = c(X1 = 0.5))
+  expect_true(is.na(res$path))
+  expect_true(is.na(res$reject))
+  expect_error(analyze_2in1(des1, z_x = c(X1 = 0.5), z_final = c(Z = 3)),
+               "No path")
+})
+
+test_that("invalid inputs for a general design are rejected", {
+  des <- fan_case_study()
+  expect_error(analyze_2in1(des, z_x = 1), "'z_x'")
+  expect_error(analyze_2in1(des, z_x = c(X = NA)), "'z_x'")
+  expect_error(analyze_2in1(des, z_x = c(X = 1), z_final = c(Y = 2)),
+               "'z_final'")
+  expect_error(analyze_2in1(des, z_x = c(X = 1), z_final = c(Z11 = Inf)),
+               "'z_final'")
+  expect_error(analyze_2in1(des, z_x = c(X = 1), z_interim = 1),
+               "z_interim")
+})

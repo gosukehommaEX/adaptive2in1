@@ -177,3 +177,117 @@ test_that("the weighted test without re-estimation matches Python", {
   expect_equal(oc$expected_n_phase3, 600)
   expect_error(oc_2in1(des, method = "exact"), "not available")
 })
+
+# Designs created by design_kin1(). Expected values were computed
+# independently in Python: rectangle probabilities of the multivariate
+# normal distribution by scipy (Genz quasi-Monte Carlo, absolute error about
+# 1e-9 or less), hence the tolerance of 1e-7 with four or more dimensions;
+# the region with its complement by quadrature with the bivariate normal
+# distribution from Owen's T function.
+test_that("a general design with two paths matches independent values", {
+  r <- corr_pairs(c("X", "Y", "Z"), c(X.Y = 0.4, X.Z = 0.3))
+  des <- design_kin1(r, list(
+    phase2 = path_kin1(list(X = c(-Inf, 1.5)), tests = c(Y = qnorm(0.975)),
+                       n = 200),
+    phase3 = path_kin1(list(X = c(1.5, Inf)), tests = c(Z = qnorm(0.975)),
+                       n = 600)),
+    mean = c(X = 1.2, Y = 1.8, Z = 2.9))
+  oc <- oc_2in1(des)
+  expect_s3_class(oc, "oc_kin1")
+  expect_identical(oc$paths$path, c("phase2", "phase3"))
+  expect_equal(oc$paths$prob, c(0.6179114221889527, 0.3820885778110473),
+               tolerance = 1e-12)
+  expect_equal(oc$paths$reject, c(0.20743109725204578, 0.34383868483999425),
+               tolerance = 1e-12)
+  expect_equal(oc$power, 0.55126978209204, tolerance = 1e-12)
+  expect_equal(oc$expected_n, 352.8354311244189, tolerance = 1e-12)
+  expect_equal(oc$prob_no_path, 0, tolerance = 1e-12)
+  expect_identical(oc$hypotheses$hypothesis, "H")
+  expect_equal(oc$hypotheses$reject, oc$power, tolerance = 1e-12)
+})
+
+test_that("a general design reproduces the 2-in-1 design", {
+  des <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                     n = c(100, 200, 600), cutpoint = 1.5)
+  r <- corr_2in1(data.frame(name = c("X", "Y", "Z"), endpoint = "A",
+                            info = c(100, 200, 600)))
+  kin1 <- design_kin1(r, list(
+    path_kin1(list(X = c(-Inf, 1.5)), tests = c(Y = qnorm(0.975)), n = 200),
+    path_kin1(list(X = c(1.5, Inf)), tests = c(Z = qnorm(0.975)), n = 600)),
+    mean = 0.3 * sqrt(c(X = 100, Y = 200, Z = 600) / 4))
+  oc <- oc_2in1(kin1)
+  oc_v01 <- oc_2in1(des)
+  expect_equal(oc$paths$prob[2], oc_v01$prob_expand, tolerance = 1e-12)
+  expect_equal(oc$paths$reject, c(oc_v01$power_phase2, oc_v01$power_phase3),
+               tolerance = 1e-12)
+  expect_equal(oc$expected_n, oc_v01$expected_n, tolerance = 1e-12)
+  null <- oc_2in1(kin1, theta = c(X = 0, Y = 0, Z = 0))
+  expect_equal(null$power, 0.017468626860872895, tolerance = 1e-9)
+  expect_equal(null$mean, c(X = 0, Y = 0, Z = 0))
+})
+
+test_that("the case study of Fan et al. (2020) matches independent values", {
+  oc <- oc_2in1(fan_case_study())
+  expect_equal(oc$paths$prob, c(0.13169401311418083, 0.8683059868858192),
+               tolerance = 1e-7)
+  expect_equal(oc$paths$reject, c(0.046673773519997686, 0.8681216186098064),
+               tolerance = 1e-7)
+  expect_equal(oc$power, 0.9147953921298041, tolerance = 1e-7)
+  expect_identical(oc$hypotheses$hypothesis, c("PFS", "OS"))
+  expect_equal(oc$hypotheses$reject, c(0.9141775056930368, 0.7963745260613398),
+               tolerance = 1e-7)
+  # No sample sizes given
+  expect_true(is.na(oc$expected_n))
+})
+
+test_that("a middle interval of the decision statistic is handled", {
+  r <- corr_pairs(c("X", "Y1", "Y2", "Z"), c(X.Y1 = 0.7, X.Y2 = 0.6, X.Z = 0.4))
+  za <- qnorm(0.975)
+  des <- design_kin1(r, list(
+    p1 = path_kin1(list(X = c(-Inf, 0.5)), tests = c(Y1 = za)),
+    p2 = path_kin1(list(X = c(0.5, 1.5)), tests = c(Y2 = za)),
+    p3 = path_kin1(list(X = c(1.5, Inf)), tests = c(Z = za))),
+    mean = c(X = 0.8, Y1 = 1, Y2 = 1.5, Z = 2.5))
+  oc <- oc_2in1(des)
+  expect_equal(oc$paths$prob, c(0.3820885778110473, 0.37594776996587964,
+                                0.24196365222307303), tolerance = 1e-12)
+  expect_equal(oc$paths$reject, c(0.00672968767759291, 0.1257652818463862,
+                                  0.21058654800382642), tolerance = 1e-12)
+})
+
+test_that("a region and its complement are handled", {
+  r <- corr_pairs(c("X1", "X2", "Y", "Z"),
+                  c(X1.X2 = 0.4, X1.Y = 0.6, X2.Y = 0.5, X1.Z = 0.3,
+                    X2.Z = 0.25))
+  reg <- list(X1 = c(0.3, Inf), X2 = c(0.1, Inf))
+  des <- design_kin1(r, list(
+    stop = path_kin1(reg, complement = TRUE, tests = c(Y = qnorm(0.975))),
+    expand = path_kin1(reg, tests = c(Z = qnorm(0.975)))),
+    mean = c(X1 = 0.5, X2 = -0.2))
+  oc <- oc_2in1(des)
+  expect_equal(oc$paths$prob[2], 0.28165819416752264, tolerance = 1e-12)
+  expect_equal(sum(oc$paths$prob), 1, tolerance = 1e-12)
+  expect_equal(oc$paths$reject, c(0.004522407244781496, 0.013628439134866105),
+               tolerance = 1e-10)
+})
+
+test_that("the probability that no path is taken is reported", {
+  r <- corr_pairs(c("X", "Z"), c(X.Z = 0.3))
+  des <- design_kin1(r, path_kin1(list(X = c(1.5, Inf)),
+                                  tests = c(Z = qnorm(0.975)), n = 600),
+                     mean = c(X = 1.2))
+  oc <- oc_2in1(des)
+  expect_equal(oc$prob_no_path, pnorm(0.3), tolerance = 1e-12)
+  expect_true(is.na(oc$expected_n))
+})
+
+test_that("invalid inputs for a general design are rejected", {
+  r <- corr_pairs(c("X", "Y", "Z"), c(X.Y = 0.4, X.Z = 0.3))
+  des <- design_kin1(r, list(
+    path_kin1(list(X = c(-Inf, 1.5)), tests = c(Y = 2)),
+    path_kin1(list(X = c(1.5, Inf)), tests = c(Z = 2))))
+  expect_error(oc_2in1(des, theta = c(W = 1)), "'theta'")
+  expect_error(oc_2in1(des, theta = c(X = NA)), "'theta'")
+  expect_error(oc_2in1(des, method = "simulation"), "only method")
+  expect_error(oc_2in1(1), "design_kin1")
+})

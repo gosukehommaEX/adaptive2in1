@@ -7,14 +7,20 @@
 analyze_2in1(design, z_x, z_final = NULL, z_interim = NULL, n_final = NULL)
 }
 \arguments{
-\item{design}{An object created by \code{\link{design_2in1}}.}
+\item{design}{An object created by \code{\link{design_2in1}} or
+\code{\link{design_kin1}}.}
 
-\item{z_x}{Observed statistic of X at the interim analysis.}
+\item{z_x}{Observed statistic of X at the interim analysis. For a design
+created by \code{\link{design_kin1}}, a numeric vector of the observed
+decision statistics, named by them.}
 
 \item{z_final}{Observed statistic of the final analysis of the path taken:
 Y at the Phase 2 analysis if \code{z_x} is below the cutpoint,
 otherwise Z at the Phase 3 analysis. \code{NULL} (the default) returns
-only the interim decision.}
+only the interim decision. For a design created by
+\code{\link{design_kin1}}, a numeric vector of observed test
+statistics of the path taken, named by them; statistics not given (for
+example analyses not yet done) are \code{NA}.}
 
 \item{z_interim}{Observed statistic of Z on the \code{n_interim} patients
 of rule \code{"li2024"} of sample size re-estimation. \code{NULL} (the
@@ -23,7 +29,8 @@ endpoint as Z. Not used otherwise.}
 
 \item{n_final}{Sample size of the final analysis actually reached, used
 for the weighted test. \code{NULL} (the default) means the planned or
-re-estimated sample size.}
+re-estimated sample size. \code{z_interim} and \code{n_final} are not
+used with a design created by \code{\link{design_kin1}}.}
 }
 \value{
 An object of class \code{analysis_2in1}: a list with the elements
@@ -36,6 +43,16 @@ weighted statistic with the CHW test, otherwise \code{z_final}),
 \code{n_final} (the planned or re-estimated final sample size of the
 path, or the value given) and \code{weighted} (logical: whether the
 path uses the weighted statistic).
+
+For a design created by \code{\link{design_kin1}}, an object of class
+\code{analysis_kin1}: a list with the elements \code{path} (the name of
+the path taken, \code{NA} if none), \code{z_x}, \code{tests} (a data
+frame with the columns \code{statistic}, \code{hypothesis},
+\code{boundary}, \code{z} and \code{reject}, or \code{NULL} when no
+path is taken), \code{reject} (\code{TRUE} when a hypothesis is
+rejected, \code{FALSE} when all statistics are given and none exceeds
+its boundary, otherwise \code{NA}) and \code{rejected} (the rejected
+hypotheses).
 }
 \description{
 Applies the decision rule and the final test of a 2-in-1 design to the
@@ -56,6 +73,12 @@ the interim statistic of the final endpoint on \code{n_u} patients
 rule \code{"li2024"}), and the test uses \code{sqrt(w) * U + sqrt(1 - w)
 * V}. This assumes that the information is proportional to the sample
 size (the number of events for a time-to-event endpoint).
+
+For a design created by \code{\link{design_kin1}}, the path is the one
+whose region contains the observed decision statistics (\code{z_x}),
+and each observed test statistic of the path (\code{z_final}) is
+compared with its boundary; a hypothesis is rejected when at least one of
+its statistics exceeds its boundary.
 }
 \examples{
 des <- design_2in1(y = endpoint_continuous(delta = 0.3),
@@ -69,5 +92,16 @@ des_c <- design_2in1(y = endpoint_continuous(delta = 0.3),
                      ssr = ssr_2in1("cui2019", p_switch = 0.5,
                                     n_switch = 270))
 analyze_2in1(des_c, z_x = 2)$n_final
+
+# General design with a group sequential Phase 3 path
+R <- corr_2in1(stats = data.frame(name = c("X", "Y", "Z1", "Z2"),
+                                  endpoint = "A",
+                                  info = c(100, 200, 300, 400)))
+d <- design_kin1(corr = R, paths = list(
+  phase2 = path_kin1(region = list(X = c(-Inf, 0.5)),
+                     tests = c(Y = qnorm(0.975))),
+  phase3 = path_kin1(region = list(X = c(0.5, Inf)),
+                     tests = c(Z1 = 2.34, Z2 = 2.01))))
+analyze_2in1(d, z_x = c(X = 1.1), z_final = c(Z1 = 2.1))
 
 }

@@ -43,7 +43,21 @@
 #' in their order instead, so its results for these two tests can differ
 #' slightly.
 #'
-#' @param design An object created by \code{\link{design_2in1}}.
+#' For a design created by \code{\link{design_kin1}}, the probability of
+#' a path is a multivariate normal rectangle probability of the decision
+#' statistics, and the probability of rejecting at least one hypothesis on
+#' the path is \code{P(region) - P(region, T < b)}, where \code{T} are the
+#' test statistics of the path and \code{b} their boundaries (Chen et al.,
+#' 2020; Fan et al., 2020). Rectangles are reduced to lower orthant
+#' probabilities, computed by \code{pnorm()} in one dimension, the TVPACK
+#' algorithm in two and three dimensions and the deterministic algorithm of
+#' Miwa et al. (2003) with 4097 grid points in four or more dimensions (all
+#' from the mvtnorm package; absolute error below 1e-5, usually below 1e-7,
+#' in the checks of \code{inst/validation/validate_kin1_engine.R}). Only
+#' \code{method = "normal"} is available.
+#'
+#' @param design An object created by \code{\link{design_2in1}} or
+#'   \code{\link{design_kin1}}.
 #' @param theta Optional named numeric vector with elements \code{"x"},
 #'   \code{"y"} and \code{"z"} giving effects (on the scale of the
 #'   \code{theta} element of each endpoint) that replace those of the
@@ -52,7 +66,9 @@
 #'   instead. The information is not recomputed, so for a binary endpoint
 #'   it stays that of the design proportions. With the weighted test of a
 #'   design whose X, Y and Z are the same endpoint, give the same value to
-#'   all three.
+#'   all three. For a design created by \code{\link{design_kin1}}, a
+#'   numeric vector of means named by statistics, replacing those of the
+#'   design.
 #' @param method \code{"normal"} (the default), \code{"simulation"} or
 #'   \code{"exact"}. The exact calculation is not available with the
 #'   weighted test or sample size re-estimation.
@@ -72,6 +88,18 @@
 #'   Carlo standard errors of the probabilities for a simulation, otherwise
 #'   \code{NULL}), \code{test} (the test for \code{method = "exact"},
 #'   otherwise \code{NULL}) and \code{design}.
+#'
+#'   For a design created by \code{\link{design_kin1}}, an object of class
+#'   \code{oc_kin1}: a list with the elements \code{paths} (a data frame
+#'   with the columns \code{path}, \code{prob} (probability of taking the
+#'   path), \code{reject} (probability of taking the path and rejecting at
+#'   least one hypothesis) and \code{n}), \code{hypotheses} (a data frame
+#'   with the rejection probability of each hypothesis), \code{power} (the
+#'   probability of rejecting at least one hypothesis), \code{prob_no_path}
+#'   (the probability that no path is taken), \code{expected_n} (the sum of
+#'   \code{prob * n} over the paths, \code{NA} when a path has no \code{n}
+#'   or when no path can be taken), \code{mean}, \code{method} and
+#'   \code{design}.
 #'
 #' @references
 #' Chen C, Anderson K, Mehrotra DV, Rubin EH, Tse A (2018). A 2-in-1 adaptive
@@ -94,6 +122,18 @@
 #' sample size adaptation. Journal of Biopharmaceutical Statistics.
 #' \doi{10.1080/10543406.2024.2330211}
 #'
+#' Chen C, Li W, Deng Q (2020). Extensions of the 2-in-1 adaptive design.
+#' Contemporary Clinical Trials, 95, 106053.
+#' \doi{10.1016/j.cct.2020.106053}
+#'
+#' Fan L, Zhao J, Li W (2020). The extension of 2-in-1 adaptive phase 2/3
+#' designs and its application in oncology clinical trials. Contemporary
+#' Clinical Trials, 98, 106148. \doi{10.1016/j.cct.2020.106148}
+#'
+#' Miwa T, Hayter AJ, Kuriki S (2003). The evaluation of general
+#' non-centred orthant probabilities. Journal of the Royal Statistical
+#' Society, Series B, 65(1), 223-234. \doi{10.1111/1467-9868.00382}
+#'
 #' @examples
 #' des <- design_2in1(y = endpoint_continuous(delta = 0.3),
 #'                    n = c(100, 200, 600), cutpoint = 1.5)
@@ -115,14 +155,31 @@
 #'                                     n_switch = 270))
 #' oc_2in1(des_c)
 #'
+#' # General design: dual primary endpoints after expansion (Fan et al.,
+#' # 2020, counterexample of Section 3.2, under the null hypothesis)
+#' s <- c("X", "Y", "Z1", "Z2")
+#' R <- matrix(c(1, 0.86, 0.86, 0.86, 0.86, 1, NA, NA, 0.86, NA, 1, 0.74,
+#'               0.86, NA, 0.74, 1), 4, dimnames = list(s, s))
+#' d <- design_kin1(corr = R, paths = list(
+#'   phase2 = path_kin1(region = list(X = c(-Inf, 2.35)),
+#'                      tests = c(Y = qnorm(0.975))),
+#'   phase3 = path_kin1(region = list(X = c(2.35, Inf)),
+#'                      tests = c(Z1 = qnorm(0.98), Z2 = qnorm(0.995)),
+#'                      hypothesis = c("H1", "H2"))))
+#' oc_2in1(d)
+#'
 #' @export
 oc_2in1 <- function(design, theta = NULL,
                     method = c("normal", "simulation", "exact"),
                     nsim = 10000, seed = NULL,
                     test = c("wald", "chisq", "fisher", "fisher_midp",
                              "zpool", "boschloo")) {
+  if (inherits(design, "design_kin1")) {
+    return(.oc_kin1(design, theta, match.arg(method)))
+  }
   if (!inherits(design, "design_2in1")) {
-    stop("'design' must be created by design_2in1().", call. = FALSE)
+    stop("'design' must be created by design_2in1() or design_kin1().",
+         call. = FALSE)
   }
   method <- match.arg(method)
   test <- match.arg(test)

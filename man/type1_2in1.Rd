@@ -13,12 +13,21 @@ type1_2in1(
 )
 }
 \arguments{
-\item{design}{An object created by \code{\link{design_2in1}}.}
+\item{design}{An object created by \code{\link{design_2in1}} or
+\code{\link{design_kin1}}.}
 
 \item{shift}{Numeric vector of standardized cutpoints (cutpoint minus the
 mean of the statistic of X) over which the type I error rate is
 evaluated when X is a different endpoint. The default is
-\code{seq(-5, 5, by = 0.01)}. Used only with \code{method = "normal"}.}
+\code{seq(-5, 5, by = 0.01)}. Used only with \code{method = "normal"}.
+For a design created by \code{\link{design_kin1}}: a numeric vector of
+values for the mean of each decision statistic (all combinations are
+used), or a data frame or matrix with one column per decision
+statistic (named by them) whose rows give the combinations; decision
+statistics without a column keep their means in the design. When it is
+not given, the values are \code{seq(-5, 5, by = 0.1)} for one decision
+statistic, \code{seq(-4, 4, by = 0.5)} for two and
+\code{seq(-3, 3, by = 1)} for more.}
 
 \item{method}{\code{"normal"} (the default) or \code{"exact"}. The exact
 calculation is not available with the weighted test or sample size
@@ -48,6 +57,18 @@ whether the correlation of X with Y is not smaller than that with Z;
 \code{NA} for \code{method = "exact"} and with sample size
 re-estimation), \code{method}, \code{test}
 (\code{NULL} for \code{method = "normal"}) and \code{design}.
+
+For a design created by \code{\link{design_kin1}}, an object of class
+\code{type1_kin1}: a list with the elements \code{type1} (at the means
+of the decision statistics in the design), \code{max_type1} (the
+maximum over \code{shift}, or \code{type1} if larger),
+\code{mean_at_max} (the means of the decision statistics giving
+\code{max_type1}), \code{curve} (a data frame of the means and
+\code{type1}, or \code{NULL} without decision statistics),
+\code{alpha_paths} (the level of each path), \code{condition} (a data
+frame with the columns \code{condition}, \code{reference},
+\code{holds} and \code{bound}; no rows when no condition applies),
+\code{method} and \code{design}.
 }
 \description{
 Computes the overall type I error rate of a 2-in-1 design under the null
@@ -77,6 +98,31 @@ groups is the nuisance parameter. The type I error rate is computed at the
 control-group probability of the design and over \code{p_grid}, and the
 maximum over \code{p_grid} is reported as the test size (Homma and
 Yoshida, 2026).
+
+For a design created by \code{\link{design_kin1}}, the means of the test
+statistics are set to zero (the global null hypothesis) and the means of
+the decision statistics that are not tested on any path are nuisance
+parameters: the type I error rate is computed at their means in the
+design and over \code{shift}. The element \code{condition} lists the
+sufficient conditions on the correlations that apply to the structure of
+the paths, whether they hold, and the bound that the type I error rate
+then does not exceed for any means of the decision statistics (any
+cutpoints): nested correlations for one decision statistic with
+cutpoints (Chen et al., 2018; Chen et al., 2020, Section 2.2), with a
+group sequential or multiple-test last path the projection condition
+(2.6) and the equality condition (2.14) of Zhang et al. (2024); the
+condition of Fan et al. (2020, Section 4) for a boundary of the first
+path not below one of the second; pairs of tests with Bonferroni
+boundaries (Chen et al., 2020, Section 4.2); decisions over time (Chen
+et al., 2020, Section 2.1; Zhang et al., 2024, Theorem 3); and several
+decision statistics that must all exceed their cutpoints (Chen et al.,
+2020, Section 4.1). The bound is the largest level of the paths (the
+probability that a path rejects at least one hypothesis, ignoring the
+decision), the level of the second path for the condition of Fan et al.,
+and the sum of the marginal levels of the second path for the Bonferroni
+pairs. When no condition holds, the type I error rate can exceed the
+level for some cutpoints (Fan et al., 2020, Section 3.2; Chen et al.,
+2020, Appendix A.2).
 }
 \examples{
 des <- design_2in1(y = endpoint_tte(hr = 0.7), n = c(100, 200, 400),
@@ -89,6 +135,19 @@ des_b <- design_2in1(y = endpoint_binary(p_trt = 0.35, p_ctl = 0.05),
                      n = c(14, 52, 126), cutpoint = 0.15,
                      cutpoint_scale = "effect")
 type1_2in1(des_b, method = "exact", test = "boschloo")$max_type1
+
+# Group sequential Phase 3 (Zhang et al., 2024, delta1 = 0.6)
+b <- bound_2in1(info = c(300, 400), spending = c(0.01, 0.025))
+R <- corr_2in1(stats = data.frame(name = c("X", "Y", "Z1", "Z2"),
+                                  endpoint = c("A", "A", "B", "B"),
+                                  info = c(100, 200, 300, 400)),
+               given = c(X.Z1 = 0.6 * sqrt(100 / 300)), fill = "product")
+d <- design_kin1(corr = R, paths = list(
+  phase2 = path_kin1(region = list(X = c(-Inf, 0.5)),
+                     tests = c(Y = qnorm(0.975))),
+  phase3 = path_kin1(region = list(X = c(0.5, Inf)),
+                     tests = c(Z1 = b[1], Z2 = b[2]))))
+type1_2in1(d)
 
 }
 \references{
@@ -107,4 +166,17 @@ Journal of Biopharmaceutical Statistics, 29(4), 714-721.
 Li R, Wu L, Liu R, Lin J (2024). Flexible seamless 2-in-1 design with
 sample size adaptation. Journal of Biopharmaceutical Statistics.
 \doi{10.1080/10543406.2024.2330211}
+
+Chen C, Li W, Deng Q (2020). Extensions of the 2-in-1 adaptive design.
+Contemporary Clinical Trials, 95, 106053.
+\doi{10.1016/j.cct.2020.106053}
+
+Fan L, Zhao J, Li W (2020). The extension of 2-in-1 adaptive phase 2/3
+designs and its application in oncology clinical trials. Contemporary
+Clinical Trials, 98, 106148. \doi{10.1016/j.cct.2020.106148}
+
+Zhang X, Jia H, Xing L, Chen C (2024). Application of group sequential
+methods to the 2-in-1 design and its extensions for interim monitoring.
+Statistics in Biopharmaceutical Research, 16(1), 130-139.
+\doi{10.1080/19466315.2023.2197402}
 }
