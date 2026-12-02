@@ -14,7 +14,7 @@ estimate_2in1(
   conf_level = 0.95,
   weights_mean = NULL,
   weights_median = NULL,
-  cba_se = c("bai", "exact")
+  cba_se = c("exact", "bai")
 )
 }
 \arguments{
@@ -55,11 +55,11 @@ estimate, with \code{w1^2 + w2^2 = 1}. The default is
 
 \item{cba_se}{Covariance of the estimate on X and the naive estimate given
 the path, used in the standard errors of \code{cba_all} and
-\code{cba_s2}. \code{"bai"} (the default) follows Bai et al. (2024,
-Appendices I and II): the product of the two standard deviations given
-the path and the unconditional correlation of the two estimates.
-\code{"exact"} uses the covariance given the path from the truncated
-normal distribution of the interim statistic. The two agree for
+\code{cba_s2}. \code{"exact"} (the default) uses the covariance given
+the path from the truncated normal distribution of the interim
+statistic. \code{"bai"} follows Bai et al. (2024, Appendices I and II):
+the product of the two standard deviations given the path and the
+unconditional correlation of the two estimates. The two agree for
 \code{cba_all} when X is the same endpoint as Y and Z, and differ
 otherwise. With \code{"bai"}, the interval of \code{cba_s2} given the
 Phase 2 path can be slightly too narrow: in the patient-level

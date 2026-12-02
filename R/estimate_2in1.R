@@ -65,11 +65,11 @@
 #'   \code{c(sqrt(n[1] / n[2]), sqrt(1 - n[1] / n[2]))}.
 #' @param cba_se Covariance of the estimate on X and the naive estimate given
 #'   the path, used in the standard errors of \code{cba_all} and
-#'   \code{cba_s2}. \code{"bai"} (the default) follows Bai et al. (2024,
-#'   Appendices I and II): the product of the two standard deviations given
-#'   the path and the unconditional correlation of the two estimates.
-#'   \code{"exact"} uses the covariance given the path from the truncated
-#'   normal distribution of the interim statistic. The two agree for
+#'   \code{cba_s2}. \code{"exact"} (the default) uses the covariance given
+#'   the path from the truncated normal distribution of the interim
+#'   statistic. \code{"bai"} follows Bai et al. (2024, Appendices I and II):
+#'   the product of the two standard deviations given the path and the
+#'   unconditional correlation of the two estimates. The two agree for
 #'   \code{cba_all} when X is the same endpoint as Y and Z, and differ
 #'   otherwise. With \code{"bai"}, the interval of \code{cba_s2} given the
 #'   Phase 2 path can be slightly too narrow: in the patient-level
@@ -102,7 +102,7 @@ estimate_2in1 <- function(design, theta_x, theta_final, theta_u = NULL,
                           theta_x_final = NULL, theta_x_stage2 = NULL,
                           conf_level = 0.95, weights_mean = NULL,
                           weights_median = NULL,
-                          cba_se = c("bai", "exact")) {
+                          cba_se = c("exact", "bai")) {
   if (!inherits(design, "design_2in1")) {
     stop("'design' must be created by design_2in1().", call. = FALSE)
   }

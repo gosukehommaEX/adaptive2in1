@@ -21,9 +21,9 @@
 # for back-solving agree by construction (role "back-solved"); the median
 # unbiased estimate on the Phase 3 path and the conditional bias adjusted
 # test statistics are predictions (role "predicted"). The test statistics
-# use the default covariance rule of estimate_2in1() (cba_se = "bai", as in
-# Appendices I and II of the article); those with cba_se = "exact" are given
-# for information (INFO).
+# use the covariance rule of Appendices I and II of the article
+# (cba_se = "bai"); those with the default of estimate_2in1()
+# (cba_se = "exact") are given for information (INFO).
 #
 # Values registered in inst/validation/explained.csv are EXPLAINED when the
 # package agrees with the independent reference value given there (within

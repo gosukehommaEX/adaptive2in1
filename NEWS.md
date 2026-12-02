@@ -24,6 +24,7 @@
 * `analyze_2in1()` applies the interim decision and the final test, and
   `estimate_2in1()` gives the naive, mean unbiased, median unbiased and
   conditional bias adjusted estimates with confidence intervals. The standard
-  errors of the conditional bias adjusted estimates use the covariance of Bai
-  et al. (2024, Appendices I and II) by default, or the exact covariance given
-  the path with `cba_se = "exact"`.
+  errors of the conditional bias adjusted estimates use the exact covariance
+  given the path by default, or the covariance of Bai et al. (2024,
+  Appendices I and II) with `cba_se = "bai"`, which gave slightly too narrow
+  intervals for `cba_s2` given the Phase 2 path in the validation.
