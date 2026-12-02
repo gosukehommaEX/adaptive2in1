@@ -75,6 +75,22 @@ The power of the Boschloo test is `r round(oc_b$power, 3)` and its test size,
 the maximum type I error rate over the common response probability, is
 `r round(t1_b$max_type1, 4)`.
 
+The maximum sample size for a target power can also be found by the exact
+calculation. The ratios of the stage sample sizes are taken from `n`; below
+they are 0.3 for the interim analysis and 0.3 for the patients added in the
+Phase 2 part, as in Case A of Table 1 of Homma and Yoshida (2026).
+
+```{r}
+des_a <- design_2in1(y = endpoint_binary(p_trt = 0.6, p_ctl = 0.2),
+                     n = c(30, 60, 100), cutpoint = 0.4,
+                     cutpoint_scale = "effect")
+sz_a <- size_2in1(des_a, power = 0.8, method = "exact", test = "boschloo")
+sz_a$n
+```
+
+With the Boschloo test, the maximum sample size is `r sz_a$n[3]` in total,
+with an exact power of `r round(sz_a$power, 3)`.
+
 ## A different interim endpoint
 
 When the interim decision uses another endpoint, its effect is a nuisance

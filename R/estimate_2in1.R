@@ -27,8 +27,9 @@
 #'     estimate on all patients of the path (\code{cba_all}) or on the
 #'     patients enrolled after the interim analysis (\code{cba_s2}). The
 #'     interval uses the conditional variance from the multivariate delta
-#'     method, with the moments of the estimates given the path derived from
-#'     the truncated normal distribution of the interim statistic.}
+#'     method, with the variances of the estimates given the path derived
+#'     from the truncated normal distribution of the interim statistic. The
+#'     covariance given the path is set by \code{cba_se}.}
 #' }
 #' The variances of the endpoints are treated as known and equal to their
 #' design values, as in Li et al. (2021) and Bai et al. (2024). When the
@@ -62,6 +63,15 @@
 #' @param weights_median Weights \code{c(w1, w2)} of the median unbiased
 #'   estimate, with \code{w1^2 + w2^2 = 1}. The default is
 #'   \code{c(sqrt(n[1] / n[2]), sqrt(1 - n[1] / n[2]))}.
+#' @param cba_se Covariance of the estimate on X and the naive estimate given
+#'   the path, used in the standard errors of \code{cba_all} and
+#'   \code{cba_s2}. \code{"bai"} (the default) follows Bai et al. (2024,
+#'   Appendices I and II): the product of the two standard deviations given
+#'   the path and the unconditional correlation of the two estimates.
+#'   \code{"exact"} uses the covariance given the path from the truncated
+#'   normal distribution of the interim statistic. The two agree for
+#'   \code{cba_all} when X is the same endpoint as Y and Z, and differ
+#'   otherwise.
 #'
 #' @return An object of class \code{estimate_2in1}, a data frame with one row
 #'   per method and the columns \code{method}, \code{estimate}, \code{se}
@@ -88,7 +98,8 @@
 estimate_2in1 <- function(design, theta_x, theta_final, theta_u = NULL,
                           theta_x_final = NULL, theta_x_stage2 = NULL,
                           conf_level = 0.95, weights_mean = NULL,
-                          weights_median = NULL) {
+                          weights_median = NULL,
+                          cba_se = c("bai", "exact")) {
   if (!inherits(design, "design_2in1")) {
     stop("'design' must be created by design_2in1().", call. = FALSE)
   }
@@ -102,6 +113,7 @@ estimate_2in1 <- function(design, theta_x, theta_final, theta_u = NULL,
            call. = FALSE)
     }
   }
+  cba_se <- match.arg(cba_se)
   scalar(theta_x, "theta_x")
   scalar(theta_final, "theta_final")
   for (nm in c("theta_u", "theta_x_final", "theta_x_stage2")) {
@@ -195,7 +207,13 @@ estimate_2in1 <- function(design, theta_x, theta_final, theta_u = NULL,
     shrink <- 1 - .trunc_var(a, upper = !expand)
     s11 <- var_u - c_u ^ 2 * shrink
     s22 <- 1 / i_k - c_f ^ 2 * shrink
-    s12 <- cov_uf - c_u * c_f * shrink
+    if (cba_se == "exact") {
+      s12 <- cov_uf - c_u * c_f * shrink
+    } else {
+      # Bai et al. (2024), Appendices I and II: the standard deviations given
+      # the path times the unconditional correlation of the two estimates
+      s12 <- sqrt(s11 * s22) * cov_uf / sqrt(var_u / i_k)
+    }
     v <- grad ^ 2 * s11 + 2 * grad * s12 + s22
     ci(est, sqrt(max(v, 0)))
   }

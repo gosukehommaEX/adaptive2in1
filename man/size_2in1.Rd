@@ -4,7 +4,13 @@
 \alias{size_2in1}
 \title{Sample Size of a 2-in-1 Design}
 \usage{
-size_2in1(design, power = 0.8, max_factor = 100)
+size_2in1(
+  design,
+  power = 0.8,
+  max_factor = 100,
+  method = c("normal", "exact"),
+  test = c("wald", "chisq", "fisher", "fisher_midp", "zpool", "boschloo")
+)
 }
 \arguments{
 \item{design}{An object created by \code{\link{design_2in1}}.}
@@ -12,26 +18,57 @@ size_2in1(design, power = 0.8, max_factor = 100)
 \item{power}{Target overall power, a single number in (0, 1). The default
 is 0.8.}
 
-\item{max_factor}{Largest multiplication factor searched. The default is
-100.}
+\item{max_factor}{Largest multiplication factor of the sample sizes of
+\code{design} searched. The default is 100.}
+
+\item{method}{\code{"normal"} (the default) or \code{"exact"}.}
+
+\item{test}{Test of the final analyses for \code{method = "exact"}, as in
+\code{\link{oc_2in1}}: \code{"wald"} (the default), \code{"chisq"},
+\code{"fisher"}, \code{"fisher_midp"}, \code{"zpool"} or
+\code{"boschloo"}.}
 }
 \value{
 A list with the elements \code{n} (the rounded sample sizes),
-\code{factor} (the multiplication factor before rounding), \code{power}
-(the power achieved with the rounded sample sizes) and \code{design} (the
-design with the rounded sample sizes).
+\code{factor} (the multiplication factor before rounding; \code{NA} for
+\code{method = "exact"}), \code{power} (the power achieved with the
+rounded sample sizes), \code{design} (the design with the rounded
+sample sizes), \code{method}, \code{test} (the test for
+\code{method = "exact"}, otherwise \code{NULL}) and
+\code{n_traditional} (for \code{method = "exact"}, the total sample
+size of the traditional trial used as the starting value, otherwise
+\code{NULL}).
 }
 \description{
 Finds the sample sizes that give a target overall power, keeping the
 ratios of the three sample sizes of the design.
 }
 \details{
-The three sample sizes are multiplied by a common factor, found by root
-finding on the overall power from the normal approximation, and rounded
-up to integers. The cutpoint is kept on the scale on which it was given to
-\code{\link{design_2in1}}: a cutpoint on the effect scale keeps the
-observed effect needed for expansion, while a cutpoint on the
-standardized scale keeps the test statistic needed.
+With \code{method = "normal"}, the three sample sizes are multiplied by a
+common factor, found by root finding on the overall power from the normal
+approximation, and rounded up to integers. The cutpoint is kept on the
+scale on which it was given to \code{\link{design_2in1}}: a cutpoint on
+the effect scale keeps the observed effect needed for expansion, while a
+cutpoint on the standardized scale keeps the test statistic needed.
+
+With \code{method = "exact"} (binary endpoints only, the same endpoint at
+all three analyses), the maximum sample size is found with the overall
+power computed exactly as in \code{oc_2in1(method = "exact")}, following
+Homma and Yoshida (2026, formula (7)). Let \code{r = allocation / (1 -
+allocation)}, which must be a whole number, and let \code{N2} be the
+maximum sample size of the control group. The control group has
+\code{ceiling(pi1 * N2)} patients at the interim analysis and
+\code{ceiling(pi2 * N2)} patients added in the Phase 2 part, where
+\code{pi1 = n[1] / n[3]} and \code{pi2 = (n[2] - n[1]) / n[3]} are taken
+from \code{design}, and the treatment group has \code{r} times as many
+patients at each stage. \code{N2} starts from the sample size of the
+control group of a traditional (single-stage) trial with the same test,
+the level \code{min(alpha)} and the target power, and is increased by one
+until the overall power reaches the target. Because the power of a
+discrete test is not monotone in the sample size, the result is the
+smallest sample size at or above the starting value, not necessarily the
+smallest overall. The cutpoint is kept on the effect scale (the observed
+difference in proportions), as in Homma and Yoshida (2026).
 }
 \examples{
 des <- design_2in1(y = endpoint_continuous(delta = 0.3),
@@ -39,4 +76,16 @@ des <- design_2in1(y = endpoint_continuous(delta = 0.3),
                    cutpoint_scale = "effect")
 size_2in1(des, power = 0.8)
 
+# Exact calculation for a binary endpoint (Homma and Yoshida, 2026,
+# Table 1, Case A with r = 1 and C = 0.2)
+des_b <- design_2in1(y = endpoint_binary(p_trt = 0.6, p_ctl = 0.2),
+                     n = c(18, 36, 60), cutpoint = 0.2,
+                     cutpoint_scale = "effect")
+size_2in1(des_b, power = 0.8, method = "exact", test = "chisq")$n
+
+}
+\references{
+Homma G, Yoshida T (2026). Analytical evaluation of the 2-in-1 adaptive
+design for binary endpoints. Statistics in Medicine, 45, e70349.
+\doi{10.1002/sim.70349}
 }

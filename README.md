@@ -18,7 +18,8 @@ final analysis is tested at its full level. This package implements:
   Fisher exact, Fisher mid-P, Z-pooled and Boschloo tests (Homma and
   Yoshida, 2026).
 - **Design search**: the cutpoint for a target probability of expansion and
-  the sample sizes for a target power.
+  the sample sizes for a target power, including the exact maximum sample
+  size for binary endpoints (Homma and Yoshida, 2026).
 - **Checking by simulation**: patient-level simulation of the design.
 - **Analysis**: the final test, and the naive, mean unbiased, median unbiased
   (Li et al., 2021) and conditional bias adjusted (Bai et al., 2024)
@@ -40,7 +41,7 @@ devtools::install_github("gosukehommaEX/adaptive2in1", build_vignettes = TRUE)
 | `oc_2in1()` | Operating characteristics (normal approximation, exact calculation for binary endpoints, or simulation) |
 | `type1_2in1()` | Type I error rate, including a nuisance effect on the interim endpoint or the common response probability (exact) |
 | `cutpoint_2in1()` | Cutpoint for a target probability of expansion |
-| `size_2in1()` | Sample sizes for a target power |
+| `size_2in1()` | Sample sizes for a target power (normal approximation, or exact calculation for binary endpoints) |
 | `simulate_2in1()` | Patient-level simulation |
 | `analyze_2in1()` | Interim decision and final test |
 | `estimate_2in1()` | Point estimates and confidence intervals |

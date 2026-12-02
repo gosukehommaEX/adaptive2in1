@@ -1,7 +1,7 @@
-# Validation: exact calculation for binary endpoints (oc_2in1 and type1_2in1
-# with method = "exact") against the original implementation,
-# adaptive2in1binary::power.2in1.binary(), test.size.2in1.binary() and
-# RR.binary() (Homma and Yoshida, 2026).
+# Validation: exact calculation for binary endpoints (oc_2in1, type1_2in1
+# and size_2in1 with method = "exact") against the original implementation,
+# adaptive2in1binary::power.2in1.binary(), test.size.2in1.binary(),
+# RR.binary() and sample.size.2in1.binary() (Homma and Yoshida, 2026).
 #
 # The package keeps the summation of the original, so the values must agree
 # to rounding error (PASS when the absolute difference is at most 1e-10),
@@ -19,7 +19,7 @@
 # Requires the adaptive2in1binary package (Rpackage/adaptive2in1binary):
 #   devtools::install("../adaptive2in1binary")   # once
 # Run from the package root after devtools::load_all():
-#   source("inst/validation/validate_binary_exact.R")   # a few minutes
+#   source("inst/validation/validate_binary_exact.R")   # several minutes
 
 TAMPER <- FALSE  # TRUE perturbs the package values and one rejection
                  # region (the check must FAIL)
@@ -188,6 +188,60 @@ for (k in seq_len(nrow(analyses))) {
     }
   }
 }
+# Maximum sample size: size_2in1(method = "exact") against
+# adaptive2in1binary::sample.size.2in1.binary() for Cases A and B of Table 1
+# of Homma and Yoshida (2026) (p1 = 0.6, pi1 = pi2 = 0.3, target power 0.8,
+# alpha2 = alpha3 = 0.025). The package starts the search of each test from
+# the traditional sample size of that test (Section 3.3.2 of the article),
+# whereas the original starts from the smallest over the five tests, so the
+# sample sizes must agree whenever the starting value does not matter. A
+# difference in the probabilities at the same sample sizes is EXPLAINED for
+# the Z-pooled and Boschloo tests under the same rule as above.
+size_scen <- data.frame(
+  p2 = rep(c(0.2, 0.3), each = 6), r = rep(rep(1:2, each = 3), 2),
+  C = c(0.20, 0.40, 0.60, 0.20, 0.40, 0.60, 0.15, 0.30, 0.45, 0.15, 0.30,
+        0.45))
+for (k in seq_len(nrow(size_scen))) {
+  s <- size_scen[k, ]
+  lab <- sprintf("sample size: p2 = %.1f, r = %d, C = %.2f", s$p2, s$r, s$C)
+  orig <- as.data.frame(adaptive2in1binary::sample.size.2in1.binary(
+    0.6, s$p2, s$r, 0.3, 0.3, s$C, 0.025, 0.025, 0.8))
+  des <- design_2in1(y = endpoint_binary(p_trt = 0.6, p_ctl = s$p2),
+                     n = c(30, 60, 100), cutpoint = s$C,
+                     cutpoint_scale = "effect", alpha = 0.025,
+                     allocation = s$r / (1 + s$r))
+  for (tst in names(tests)) {
+    o <- orig[as.character(orig$Test) == tests[[tst]], ]
+    sz <- size_2in1(des, power = 0.8, method = "exact", test = tst)
+    oc <- oc_2in1(sz[["design"]], method = "exact", test = tst)
+    pkg <- c(n_traditional = sz[["n_traditional"]], n_max = sz[["n"]][3],
+             prob_expand = oc[["prob_expand"]], power = oc[["power"]],
+             expected_n = oc[["expected_n"]])
+    ref <- c(o$N.trad, o$N.2in1, o$Go.prob, o$Power.Total, o$ESS)
+    if (TAMPER) pkg <- pkg + 1e-6
+    verdict <- ifelse(abs(pkg - ref) <= 1e-10, "PASS", "FAIL")
+    def <- rep(NA_real_, length(pkg))
+    if (tst %in% c("zpool", "boschloo") && all(verdict[1:2] == "PASS") &&
+        any(verdict[3:5] == "FAIL")) {
+      N <- .binary_stage_sizes(sz[["design"]])
+      R2 <- rr_definition(N[["N11"]] + N[["N12"]], N[["N21"]] + N[["N22"]],
+                          0.025, tst)
+      R3 <- rr_definition(N[["N11"]] + N[["N13"]], N[["N21"]] + N[["N23"]],
+                          0.025, tst)
+      d <- oc_reference(0.6, s$p2, N[["N11"]], N[["N21"]], N[["N12"]],
+                        N[["N22"]], N[["N13"]], N[["N23"]], s$C, R2, R3)
+      def <- c(NA_real_, NA_real_, d[["prob_expand"]], d[["power"]],
+               d[["expected_n"]])
+      ok <- tie_registered & abs(pkg - def) <= 1e-10
+      verdict <- ifelse(verdict == "FAIL" & ok %in% TRUE, "EXPLAINED",
+                        verdict)
+    }
+    for (q in seq_along(pkg)) {
+      add_row(lab, tst, names(pkg)[q], ref[q], pkg[[q]], def[q], verdict[q])
+    }
+  }
+}
+
 res <- do.call(rbind, rows)
 utils::write.csv(res, file.path(out_dir, "validate_binary_exact.csv"),
                  row.names = FALSE)

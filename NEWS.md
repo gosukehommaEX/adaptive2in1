@@ -16,8 +16,14 @@
   of the article (Appendix A); adaptive2in1binary accumulates them in their
   order, which changes some test sizes in the fourth decimal place.
 * `cutpoint_2in1()` finds the cutpoint for a target probability of expansion
-  and `size_2in1()` the sample sizes for a target power.
+  and `size_2in1()` the sample sizes for a target power. With
+  `method = "exact"`, `size_2in1()` finds the maximum sample size for binary
+  endpoints by the exact calculation (Homma and Yoshida, 2026, formula (7)),
+  ported from the adaptive2in1binary package.
 * `simulate_2in1()` simulates the design from patient-level data.
 * `analyze_2in1()` applies the interim decision and the final test, and
   `estimate_2in1()` gives the naive, mean unbiased, median unbiased and
-  conditional bias adjusted estimates with confidence intervals.
+  conditional bias adjusted estimates with confidence intervals. The standard
+  errors of the conditional bias adjusted estimates use the covariance of Bai
+  et al. (2024, Appendices I and II) by default, or the exact covariance given
+  the path with `cba_se = "exact"`.
