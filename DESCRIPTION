@@ -15,10 +15,11 @@ Description: Evaluates and analyzes 2-in-1 adaptive designs, in which an
     power, the probability of expansion, the expected sample size and the
     required sample size are computed from the joint normal distribution of the
     test statistics for the interim decision and the two final analyses, with
-    exact calculations for binary endpoints and patient-level simulation for
-    checking. Point estimates and confidence intervals that adjust for the
-    interim decision are also provided. The design follows Chen, Anderson,
-    Mehrotra, Rubin and Tse (2018) <doi:10.1016/j.cct.2017.09.006>.
+    exact calculations for binary endpoints (Homma and Yoshida, 2026)
+    <doi:10.1002/sim.70349> and patient-level simulation for checking. Point
+    estimates and confidence intervals that adjust for the interim decision
+    are also provided. The design follows Chen, Anderson, Mehrotra, Rubin and
+    Tse (2018) <doi:10.1016/j.cct.2017.09.006>.
 License: GPL (>= 2)
 URL: https://github.com/gosukehommaEX/adaptive2in1
 BugReports: https://github.com/gosukehommaEX/adaptive2in1/issues

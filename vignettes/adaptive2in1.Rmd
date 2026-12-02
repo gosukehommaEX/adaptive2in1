@@ -54,6 +54,27 @@ sim <- oc_2in1(des, method = "simulation", nsim = 2000, seed = 1)
 The simulated overall power is `r round(sim$power, 3)` with a Monte Carlo
 standard error of `r round(sim$mc_se[["power"]], 3)`.
 
+## Exact calculation for a binary endpoint
+
+For a binary endpoint, the operating characteristics can be computed exactly
+by summing binomial probabilities over all numbers of responders (Homma and
+Yoshida, 2026). The interim decision then compares the observed difference in
+proportions with the cutpoint on the effect scale, and the final analyses use
+the test given in `test`. The design below is the trial of mitapivat in
+Table 2 of Homma and Yoshida (2026), with 7, 26 and 63 patients per group.
+
+```{r}
+des_b <- design_2in1(y = endpoint_binary(p_trt = 0.35, p_ctl = 0.05),
+                     n = c(14, 52, 126), cutpoint = 0.15,
+                     cutpoint_scale = "effect")
+oc_b <- oc_2in1(des_b, method = "exact", test = "boschloo")
+t1_b <- type1_2in1(des_b, method = "exact", test = "boschloo")
+```
+
+The power of the Boschloo test is `r round(oc_b$power, 3)` and its test size,
+the maximum type I error rate over the common response probability, is
+`r round(t1_b$max_type1, 4)`.
+
 ## A different interim endpoint
 
 When the interim decision uses another endpoint, its effect is a nuisance
@@ -93,3 +114,6 @@ Li W, Bai X, Deng Q, Liu F, Chen C (2021). Estimation of treatment effect in
 
 Bai X, Deng Q, Li W (2024). Conditional bias adjusted estimator of treatment
 effect in 2-in-1 adaptive design. Journal of Biopharmaceutical Statistics.
+
+Homma G, Yoshida T (2026). Analytical evaluation of the 2-in-1 adaptive
+design for binary endpoints. Statistics in Medicine, 45, e70349.

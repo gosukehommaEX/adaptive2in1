@@ -30,3 +30,33 @@ test_that("the type I error rate exceeds alpha when the condition fails", {
   expect_equal(t1$curve$type1, 0.03271454111618031, tolerance = 1e-9)
   expect_error(type1_2in1(des, shift = NA), "'shift'")
 })
+
+# Expected values computed independently in Python (exact_binary.py).
+test_that("exact type I error rate for binary endpoints", {
+  des <- design_2in1(y = endpoint_binary(p_trt = 0.5, p_ctl = 0.3),
+                     n = c(10, 20, 45), cutpoint = 0.1,
+                     cutpoint_scale = "effect", allocation = 0.6,
+                     alpha = c(0.05, 0.025))
+  t1 <- type1_2in1(des, method = "exact", test = "chisq",
+                   p_grid = c(0.2, 0.5))
+  expect_equal(t1$curve$type1, c(0.020364874518492553, 0.02414041520901833),
+               tolerance = 1e-12)
+  expect_equal(t1$max_type1, 0.02414041520901833, tolerance = 1e-12)
+  expect_equal(t1$p_at_max, 0.5)
+  expect_true(is.na(t1$shift_at_max))
+  expect_true(is.na(t1$condition))
+  t1_w <- type1_2in1(des, method = "exact", p_grid = c(0.2, 0.5))
+  expect_equal(t1_w$curve$type1, c(0.038867078915814576, 0.027788543053020476),
+               tolerance = 1e-12)
+  expect_error(type1_2in1(des, method = "exact", p_grid = 2), "'p_grid'")
+})
+
+test_that("exact test size reproduces Homma and Yoshida (2026), Table 2", {
+  # pi1 = 0.1, C = 0.15: test size of the Boschloo test 0.0195
+  des <- design_2in1(y = endpoint_binary(p_trt = 0.35, p_ctl = 0.05),
+                     n = c(14, 52, 126), cutpoint = 0.15,
+                     cutpoint_scale = "effect")
+  t1 <- type1_2in1(des, method = "exact", test = "boschloo")
+  expect_equal(round(t1$max_type1, 4), 0.0195)
+  expect_lte(t1$max_type1, 0.025)
+})

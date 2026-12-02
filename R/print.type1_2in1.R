@@ -16,6 +16,17 @@
 #' @export
 print.type1_2in1 <- function(x, digits = 5, ...) {
   f <- function(v) formatC(v, format = "f", digits = digits)
+  if (identical(x[["method"]], "exact")) {
+    cat(sprintf("Type I error rate of the 2-in-1 design (exact, %s test)\n",
+                x[["test"]]))
+    cat("  At the control-group probability of the design:", f(x$type1),
+        "\n")
+    cat("  Maximum over the common probability (test size):",
+        f(x$max_type1), sprintf("(at %.4f)", x$p_at_max), "\n")
+    cat(sprintf("  Nominal levels: Phase 2 %g, Phase 3 %g\n",
+                x$design$alpha[1], x$design$alpha[2]))
+    return(invisible(x))
+  }
   cat("Type I error rate of the 2-in-1 design (normal approximation)\n")
   cat("  At the design:", f(x$type1), "\n")
   if (!is.null(x$curve)) {

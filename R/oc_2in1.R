@@ -14,6 +14,21 @@
 #' values. With \code{method = "simulation"}, they are the proportions in
 #' patient-level simulations by \code{\link{simulate_2in1}}.
 #'
+#' With \code{method = "exact"} (binary endpoints only, the same endpoint at
+#' all three analyses), the probabilities are computed exactly by summing
+#' binomial probabilities over all numbers of responders at the three stages
+#' (Homma and Yoshida, 2026). The interim decision then expands the trial
+#' when the observed difference in proportions is at least the cutpoint on
+#' the effect scale (\code{design$cutpoint_effect}), and the final analyses
+#' use the test chosen in \code{test}: the unpooled Wald test
+#' (\code{"wald"}), the one-sided Pearson chi-squared test (\code{"chisq"}),
+#' the Fisher exact test (\code{"fisher"}), the Fisher mid-P test
+#' (\code{"fisher_midp"}), the Z-pooled exact unconditional test
+#' (\code{"zpool"}) or the Boschloo exact unconditional test
+#' (\code{"boschloo"}). The numbers of patients in each group,
+#' \code{n * allocation} and \code{n * (1 - allocation)}, must be whole
+#' numbers.
+#'
 #' @param design An object created by \code{\link{design_2in1}}.
 #' @param theta Optional named numeric vector with elements \code{"x"},
 #'   \code{"y"} and \code{"z"} giving effects (on the scale of the
@@ -22,21 +37,31 @@
 #'   \code{method = "normal"}; for a simulation, change the endpoints
 #'   instead. The information is not recomputed, so for a binary endpoint
 #'   it stays that of the design proportions.
-#' @param method \code{"normal"} (the default) or \code{"simulation"}.
+#' @param method \code{"normal"} (the default), \code{"simulation"} or
+#'   \code{"exact"}.
 #' @param nsim Number of simulated trials for \code{method = "simulation"}.
 #'   The default is 10000.
 #' @param seed Optional random seed for \code{method = "simulation"}.
+#' @param test Test of the final analyses for \code{method = "exact"}:
+#'   \code{"wald"} (the default), \code{"chisq"}, \code{"fisher"},
+#'   \code{"fisher_midp"}, \code{"zpool"} or \code{"boschloo"}. The other
+#'   methods use the Wald statistic.
 #'
 #' @return An object of class \code{oc_2in1}: a list with the elements
 #'   \code{prob_expand}, \code{power_phase2}, \code{power_phase3},
 #'   \code{power}, \code{expected_n}, \code{method}, \code{mc_se} (Monte
 #'   Carlo standard errors of the probabilities for a simulation, otherwise
-#'   \code{NULL}) and \code{design}.
+#'   \code{NULL}), \code{test} (the test for \code{method = "exact"},
+#'   otherwise \code{NULL}) and \code{design}.
 #'
 #' @references
 #' Chen C, Anderson K, Mehrotra DV, Rubin EH, Tse A (2018). A 2-in-1 adaptive
 #' phase 2/3 design for expedited oncology drug development. Contemporary
 #' Clinical Trials, 64, 238-242. \doi{10.1016/j.cct.2017.09.006}
+#'
+#' Homma G, Yoshida T (2026). Analytical evaluation of the 2-in-1 adaptive
+#' design for binary endpoints. Statistics in Medicine, 45, e70349.
+#' \doi{10.1002/sim.70349}
 #'
 #' @examples
 #' des <- design_2in1(y = endpoint_continuous(delta = 0.3),
@@ -45,14 +70,37 @@
 #' # Under the null hypothesis
 #' oc_2in1(des, theta = c(x = 0, y = 0, z = 0))
 #'
+#' # Exact calculation for a binary endpoint (Homma and Yoshida, 2026)
+#' des_b <- design_2in1(y = endpoint_binary(p_trt = 0.35, p_ctl = 0.05),
+#'                      n = c(14, 52, 126), cutpoint = 0.15,
+#'                      cutpoint_scale = "effect")
+#' oc_2in1(des_b, method = "exact", test = "boschloo")
+#'
 #' @export
-oc_2in1 <- function(design, theta = NULL, method = c("normal", "simulation"),
-                    nsim = 10000, seed = NULL) {
+oc_2in1 <- function(design, theta = NULL,
+                    method = c("normal", "simulation", "exact"),
+                    nsim = 10000, seed = NULL,
+                    test = c("wald", "chisq", "fisher", "fisher_midp",
+                             "zpool", "boschloo")) {
   if (!inherits(design, "design_2in1")) {
     stop("'design' must be created by design_2in1().", call. = FALSE)
   }
   method <- match.arg(method)
-  if (method == "normal") {
+  test <- match.arg(test)
+  if (method == "exact") {
+    if (!is.null(theta)) {
+      stop("'theta' is used only with method = \"normal\".", call. = FALSE)
+    }
+    N <- .binary_stage_sizes(design)
+    res <- .power_2in1_binary(
+      design$y$p_trt, design$y$p_ctl, N[["N11"]], N[["N21"]], N[["N12"]],
+      N[["N22"]], N[["N13"]], N[["N23"]], design$cutpoint_effect,
+      design$alpha[1], design$alpha[2], .test_name(test))[1, ]
+    res <- c(prob_expand = res[["Go.prob"]], power_phase2 = res[["Power.2"]],
+             power_phase3 = res[["Power.3"]], power = res[["Power.Total"]],
+             expected_n = res[["ESS"]])
+    mc_se <- NULL
+  } else if (method == "normal") {
     th <- c(x = design$x$theta, y = design$y$theta, z = design$z$theta)
     if (!is.null(theta)) {
       if (!is.numeric(theta) || is.null(names(theta)) ||
@@ -79,7 +127,9 @@ oc_2in1 <- function(design, theta = NULL, method = c("normal", "simulation"),
     mc_se <- c(prob_expand = se(pe), power_phase2 = se(p2),
                power_phase3 = se(p3), power = se(p2 + p3))
   }
-  structure(c(as.list(res), list(method = method, mc_se = mc_se,
-                                 design = design)),
+  structure(c(as.list(res),
+              list(method = method, mc_se = mc_se,
+                   test = if (method == "exact") test else NULL,
+                   design = design)),
             class = "oc_2in1")
 }

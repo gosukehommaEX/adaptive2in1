@@ -17,8 +17,10 @@
 print.oc_2in1 <- function(x, digits = 4, ...) {
   f <- function(v) formatC(v, format = "f", digits = digits)
   unit <- if (x$design$y$type == "tte") "events" else "patients"
+  label <- if (is.null(x[["test"]])) x$method else
+    sprintf("%s, %s test", x$method, x[["test"]])
   cat(sprintf("Operating characteristics of the 2-in-1 design (%s)\n",
-              x$method))
+              label))
   cat("  Probability of expansion to Phase 3:", f(x$prob_expand), "\n")
   cat("  Rejection probability, Phase 2 path:", f(x$power_phase2), "\n")
   cat("  Rejection probability, Phase 3 path:", f(x$power_phase3), "\n")

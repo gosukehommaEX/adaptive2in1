@@ -8,6 +8,10 @@
   path and the expected sample size from the normal approximation or by
   simulation; `type1_2in1()` computes the type I error rate, including the
   maximum over a nuisance effect on the interim endpoint.
+* `oc_2in1(method = "exact")` and `type1_2in1(method = "exact")` compute the
+  operating characteristics and the test size for binary endpoints exactly
+  (Homma and Yoshida, 2026), ported from the adaptive2in1binary package
+  without its dependencies.
 * `cutpoint_2in1()` finds the cutpoint for a target probability of expansion
   and `size_2in1()` the sample sizes for a target power.
 * `simulate_2in1()` simulates the design from patient-level data.
