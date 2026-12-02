@@ -11,7 +11,10 @@
 * `oc_2in1(method = "exact")` and `type1_2in1(method = "exact")` compute the
   operating characteristics and the test size for binary endpoints exactly
   (Homma and Yoshida, 2026), ported from the adaptive2in1binary package
-  without its dependencies.
+  without its dependencies. For the Z-pooled and Boschloo tests, tables with
+  the same value of the statistic count as equally extreme, as in the formula
+  of the article (Appendix A); adaptive2in1binary accumulates them in their
+  order, which changes some test sizes in the fourth decimal place.
 * `cutpoint_2in1()` finds the cutpoint for a target probability of expansion
   and `size_2in1()` the sample sizes for a target power.
 * `simulate_2in1()` simulates the design from patient-level data.

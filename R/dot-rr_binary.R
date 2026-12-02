@@ -4,8 +4,19 @@
 #' Internal function. Rejection region of a one-sided test of the difference
 #' of two binomial proportions, ported from \code{RR.binary()} of the
 #' adaptive2in1binary package (Homma and Yoshida, 2026) with the same
-#' variable names and algorithm. The operators of fpCompare are replaced by
-#' \code{\link{.fp_compare}}. The unpooled Wald test (\code{"Wald"}) is added.
+#' variable names. The operators of fpCompare are replaced by
+#' \code{\link{.fp_compare}}, and the unpooled Wald test (\code{"Wald"}) is
+#' added.
+#'
+#' For the Z-pooled and the Boschloo exact unconditional tests, the p-value
+#' of a table is the supremum over the nuisance parameter of the probability
+#' of the tables whose statistic is at least as extreme, including the
+#' tables with the same value of the statistic (Homma and Yoshida, 2026,
+#' Appendix A). \code{RR.binary()} accumulates the probabilities in the order
+#' of the tables, so that tied tables receive different p-values; here each
+#' table of a group of ties takes the cumulative probability up to the last
+#' table of the group (\code{\link{.tie_last}}). As in \code{RR.binary()},
+#' the supremum is taken over \code{seq(0, 1, l = 100)}.
 #'
 #' @param N1 Sample size of group 1 (treatment group).
 #' @param N2 Sample size of group 2 (control group).
@@ -63,8 +74,12 @@
       dbinom.j <- sapply(seq(0, 1, l = 100),
                          function(theta) dbinom(uniq.j, N2, theta))
       P_H0 <- dbinom.i[i, , drop = FALSE] * dbinom.j[j + 1, , drop = FALSE]
+      # Tied tables are as extreme as each other: each takes the cumulative
+      # probability up to the last table of its group of ties
+      last <- .tie_last(Z.ij.posi[order.Z.ij.posi])
+      cum.P_H0 <- matrix(apply(P_H0, 2, cumsum), nrow = nrow(P_H0))
       # p-values for all possible values of theta
-      p.ij <- apply(apply(P_H0, 2, cumsum), 1, max)
+      p.ij <- apply(cum.P_H0[last, , drop = FALSE], 1, max)
       # p-values for the Z-pool
       p.val <- 0 * Z.ij + 1
       p.val[cbind(i + 1, j + 1)] <- p.ij
@@ -101,8 +116,12 @@
                          function(theta) dbinom(uniq.j, N2, theta))
       P_H0 <- dbinom.i[i - min(uniq.i) + 1, , drop = FALSE] *
         dbinom.j[j + 1, , drop = FALSE]
+      # Tied tables are as extreme as each other: each takes the cumulative
+      # probability up to the last table of its group of ties
+      last <- .tie_last(p.fisher.posi[order.p.fisher.posi])
+      cum.P_H0 <- matrix(apply(P_H0, 2, cumsum), nrow = nrow(P_H0))
       # p-values for all possible values of theta
-      p.ij <- apply(apply(P_H0, 2, cumsum), 1, max)
+      p.ij <- apply(cum.P_H0[last, , drop = FALSE], 1, max)
       # p-values for the Boschloo
       p.val <- 0 * p.fisher + 1
       p.val[cbind(i + 1, j + 1)] <- p.ij

@@ -10,6 +10,14 @@
 # size is the maximum of the type I error rate over the common response
 # probability seq(0, 1, length.out = 100).
 #
+# Values registered in inst/validation/explained.csv are EXPLAINED when the
+# package agrees with the independent reference value given there (within
+# 1e-10), and FAIL otherwise. These are the test sizes of the Z-pooled and
+# Boschloo tests that change because the package counts tied tables as
+# equally extreme, as in the formula of the article (Appendix A), whereas
+# the published values were computed with adaptive2in1binary, which
+# accumulates tied tables in their order.
+#
 # Run from the package root after devtools::load_all():
 #   source("inst/reproduce/reproduce_Homma2026.R")   # a few seconds
 
@@ -42,13 +50,20 @@ size <- list(
   boschloo = c(0.0195, 0.0204, 0.0223, 0.0203, 0.0201, 0.0231, 0.0198,
                0.0197, 0.0229))
 
+explained <- utils::read.csv(file.path("inst", "validation", "explained.csv"))
+explained <- explained[explained$script == "reproduce_Homma2026.R", ]
 rows <- list()
 add <- function(item, published, package, digits) {
   if (TAMPER) package <- package + 10^(1 - digits)
   d <- package - published
+  verdict <- if (abs(d) <= 0.5 * 10^(-digits) + 1e-9) "PASS" else "FAIL"
+  if (item %in% explained$item) {
+    ref <- explained$reference[explained$item == item]
+    verdict <- if (abs(package - ref) <= 1e-10) "EXPLAINED" else "FAIL"
+  }
   rows[[length(rows) + 1L]] <<- data.frame(
     item = item, published = published, package = package, difference = d,
-    verdict = if (abs(d) <= 0.5 * 10^(-digits) + 1e-9) "PASS" else "FAIL")
+    verdict = verdict)
 }
 for (k in seq_along(pi1)) {
   N1 <- ceiling(pi1[k] * 63)

@@ -1,21 +1,92 @@
 # Validation: exact calculation for binary endpoints (oc_2in1 and type1_2in1
 # with method = "exact") against the original implementation,
-# adaptive2in1binary::power.2in1.binary() and test.size.2in1.binary()
-# (Homma and Yoshida, 2026). The port keeps the rejection regions and the
-# summation of the original, so the values must agree to rounding error.
-# Verdict PASS when the absolute difference is at most 1e-10.
+# adaptive2in1binary::power.2in1.binary(), test.size.2in1.binary() and
+# RR.binary() (Homma and Yoshida, 2026).
+#
+# The package keeps the summation of the original, so the values must agree
+# to rounding error (PASS when the absolute difference is at most 1e-10),
+# with one registered exception (explained.csv, item "tie_handling"): for the
+# Z-pooled and Boschloo tests, the package counts tied tables as equally
+# extreme, as in the formula of the article (Appendix A), whereas the
+# original accumulates tied tables in their order. A difference for these
+# tests is EXPLAINED only when the value of the package agrees (within
+# 1e-10) with an independent calculation in this script: rejection regions
+# from the definition of the p-value (brute force over all tables) and a
+# loop over all numbers of responders. The rejection regions of the package
+# are also compared with those of the definition (PASS when no cell
+# differs), and the cells where the original differs are reported (INFO).
 #
 # Requires the adaptive2in1binary package (Rpackage/adaptive2in1binary):
 #   devtools::install("../adaptive2in1binary")   # once
 # Run from the package root after devtools::load_all():
-#   source("inst/validation/validate_binary_exact.R")   # about 1 minute
+#   source("inst/validation/validate_binary_exact.R")   # a few minutes
 
-TAMPER <- FALSE  # TRUE adds 1e-6 to the package values (the check must FAIL)
+TAMPER <- FALSE  # TRUE perturbs the package values and one rejection
+                 # region (the check must FAIL)
 if (!requireNamespace("adaptive2in1binary", quietly = TRUE)) {
   stop("Install adaptive2in1binary first (see the header of this script).")
 }
 out_dir <- file.path("inst", "validation", "results")
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+explained <- utils::read.csv(file.path("inst", "validation", "explained.csv"))
+tie_registered <- any(explained$script == "validate_binary_exact.R" &
+                        explained$item == "tie_handling")
+
+# Rejection region from the definition of the p-value: the supremum over
+# theta (the grid of the original) of the probability of all tables whose
+# statistic is at least as extreme, ties included
+rr_cache <- list()
+rr_definition <- function(N1, N2, alpha, test) {
+  key <- paste(N1, N2, alpha, test)
+  if (!is.null(rr_cache[[key]])) return(rr_cache[[key]])
+  i <- rep(0:N1, N2 + 1)
+  j <- rep(0:N2, each = N1 + 1)
+  theta <- seq(0, 1, length.out = 100)
+  P <- outer(i, theta, function(a, t) stats::dbinom(a, N1, t)) *
+    outer(j, theta, function(b, t) stats::dbinom(b, N2, t))
+  if (test == "zpool") {
+    pool <- (i + j) / (N1 + N2)
+    stat <- (i / N1 - j / N2) / sqrt(pool * (1 - pool) * (1 / N1 + 1 / N2))
+    stat[is.na(stat)] <- 0
+    cand <- stat > 1e-8
+    extreme <- function(m) stat >= stat[m] - 1e-10 * abs(stat[m])
+  } else {
+    stat <- stats::phyper(i - 1, N1, N2, i + j, lower.tail = FALSE)
+    cand <- stat < min(stat[N2 * i - N1 * j <= 0]) * (1 - 1e-10)
+    extreme <- function(m) stat <= stat[m] * (1 + 1e-10)
+  }
+  p <- rep(1, length(i))
+  for (m in which(cand)) {
+    p[m] <- max(colSums(P[cand & extreme(m), , drop = FALSE]))
+  }
+  rr <- matrix(p < alpha - sqrt(.Machine$double.eps), N1 + 1, N2 + 1)
+  rr_cache[[key]] <<- rr
+  rr
+}
+
+# Operating characteristics by a loop over all numbers of responders
+oc_reference <- function(p1, p2, N11, N21, N12, N22, N13, N23, cutpoint,
+                         R2, R3) {
+  go <- 0
+  pw2 <- 0
+  pw3 <- 0
+  f2 <- outer(stats::dbinom(0:N12, N12, p1), stats::dbinom(0:N22, N22, p2))
+  f3 <- outer(stats::dbinom(0:N13, N13, p1), stats::dbinom(0:N23, N23, p2))
+  for (x11 in 0:N11) {
+    for (x21 in 0:N21) {
+      pr <- stats::dbinom(x11, N11, p1) * stats::dbinom(x21, N21, p2)
+      if (x11 / N11 - x21 / N21 >= cutpoint - sqrt(.Machine$double.eps)) {
+        go <- go + pr
+        pw3 <- pw3 + pr * sum(f3 * R3[x11 + 1:(N13 + 1), x21 + 1:(N23 + 1)])
+      } else {
+        pw2 <- pw2 + pr * sum(f2 * R2[x11 + 1:(N12 + 1), x21 + 1:(N22 + 1)])
+      }
+    }
+  }
+  c(prob_expand = go, power_phase2 = pw2, power_phase3 = pw3,
+    power = pw2 + pw3,
+    expected_n = N11 + N21 + (1 - go) * (N12 + N22) + go * (N13 + N23))
+}
 
 tests <- c(chisq = "Chisq", fisher = "Fisher", fisher_midp = "Fisher-midP",
            zpool = "Z-pool", boschloo = "Boschloo")
@@ -34,6 +105,13 @@ scen <- data.frame(
   alpha2 = c(rep(0.025, 9), 0.05), alpha3 = 0.025)
 
 rows <- list()
+add_row <- function(scenario, test, quantity, original, package, definition,
+                    verdict) {
+  rows[[length(rows) + 1L]] <<- data.frame(
+    scenario = scenario, test = test, quantity = quantity,
+    adaptive2in1binary = original, package = package,
+    definition = definition, verdict = verdict)
+}
 for (k in seq_len(nrow(scen))) {
   s <- scen[k, ]
   n <- c(s$N11 + s$N21, s$N11 + s$N21 + s$N12 + s$N22,
@@ -60,12 +138,54 @@ for (k in seq_len(nrow(scen))) {
              orig_size$Test.size[as.character(orig_size$Test) ==
                                     tests[[tst]]])
     if (TAMPER) pkg <- pkg + 1e-6
-    d <- pkg - ref
-    rows[[length(rows) + 1L]] <- data.frame(
-      scenario = s$name, test = tst, quantity = names(pkg),
-      adaptive2in1binary = ref, package = unname(pkg),
-      difference = unname(d),
-      verdict = ifelse(abs(d) <= 1e-10, "PASS", "FAIL"))
+    verdict <- ifelse(abs(pkg - ref) <= 1e-10, "PASS", "FAIL")
+    def <- rep(NA_real_, length(pkg))
+    if (tst %in% c("zpool", "boschloo") && any(verdict == "FAIL")) {
+      R2 <- rr_definition(s$N11 + s$N12, s$N21 + s$N22, s$alpha2, tst)
+      R3 <- rr_definition(s$N11 + s$N13, s$N21 + s$N23, s$alpha3, tst)
+      args <- list(N11 = s$N11, N21 = s$N21, N12 = s$N12, N22 = s$N22,
+                   N13 = s$N13, N23 = s$N23, cutpoint = s$cutpoint,
+                   R2 = R2, R3 = R3)
+      size <- max(vapply(seq(0, 1, length.out = 100), function(p) {
+        do.call(oc_reference, c(list(p1 = p, p2 = p), args))[["power"]]
+      }, numeric(1)))
+      def <- c(do.call(oc_reference, c(list(p1 = s$p1, p2 = s$p2), args)),
+               test_size = size)
+      ok <- tie_registered & abs(pkg - def) <= 1e-10
+      verdict <- ifelse(verdict == "FAIL" & ok, "EXPLAINED", verdict)
+    }
+    for (q in seq_along(pkg)) {
+      add_row(s$name, tst, names(pkg)[q], ref[q], pkg[[q]], def[q],
+              verdict[q])
+    }
+  }
+}
+
+# Rejection regions of the unconditional tests in all analyses
+analyses <- unique(rbind(
+  data.frame(N1 = scen$N11 + scen$N12, N2 = scen$N21 + scen$N22,
+             alpha = scen$alpha2),
+  data.frame(N1 = scen$N11 + scen$N13, N2 = scen$N21 + scen$N23,
+             alpha = scen$alpha3)))
+for (k in seq_len(nrow(analyses))) {
+  a <- analyses[k, ]
+  lab <- sprintf("N1 = %d, N2 = %d, alpha = %g", a$N1, a$N2, a$alpha)
+  for (tst in c("zpool", "boschloo")) {
+    def <- rr_definition(a$N1, a$N2, a$alpha, tst)
+    pkg <- .rr_binary(a$N1, a$N2, a$alpha, tests[[tst]])
+    if (TAMPER) pkg[1, 1] <- !pkg[1, 1]
+    orig <- adaptive2in1binary::RR.binary(a$N1, a$N2, a$alpha, tests[[tst]])
+    n_pkg <- sum(pkg != def)
+    n_orig <- sum(orig != def)
+    add_row(lab, tst, "rejection region: cells differing from definition",
+            n_orig, n_pkg, 0, if (n_pkg == 0) "PASS" else "FAIL")
+    if (n_orig > 0) {
+      cells <- which(orig != def, arr.ind = TRUE) - 1
+      add_row(lab, tst, paste("adaptive2in1binary differs at",
+                              paste(sprintf("(%d,%d)", cells[, 1],
+                                            cells[, 2]), collapse = " ")),
+              n_orig, n_pkg, 0, "INFO")
+    }
   }
 }
 res <- do.call(rbind, rows)

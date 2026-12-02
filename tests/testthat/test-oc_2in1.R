@@ -51,8 +51,9 @@ test_that("invalid inputs are rejected", {
 })
 
 # Expected values for method = "exact" were computed independently in Python
-# by enumerating all numbers of responders (scratch script exact_binary.py).
-# For the Z-pooled test, tied statistics are ordered as in adaptive2in1binary.
+# by enumerating all numbers of responders, with the p-values of the
+# unconditional tests from their definition (tied tables count as at least
+# as extreme; Homma and Yoshida, 2026, Appendix A).
 test_that("exact calculation for binary endpoints matches enumeration", {
   des <- design_2in1(y = endpoint_binary(p_trt = 0.5, p_ctl = 0.3),
                      n = c(10, 20, 45), cutpoint = 0.1,
@@ -63,7 +64,7 @@ test_that("exact calculation for binary endpoints matches enumeration", {
     chisq = c(0.01408151987060548, 0.21972614497380127),
     fisher = c(0.0007140680517578128, 0.14651564136104003),
     fisher_midp = c(0.006106329516601566, 0.20084248785094297),
-    zpool = c(0.0063174428344726615, 0.20084248785095954),
+    zpool = c(0.0033920154296875034, 0.20084248785095954),
     boschloo = c(0.0063174428344726615, 0.20084248785094297))
   for (tst in names(expected)) {
     oc <- oc_2in1(des, method = "exact", test = tst)
@@ -86,6 +87,19 @@ test_that("exact calculation reproduces Homma and Yoshida (2026), Table 2", {
   expect_equal(round(oc[["prob_expand"]], 2), 0.66)
   expect_equal(round(oc[["expected_n"]], 1), 101.1)
   expect_equal(round(oc[["power"]], 3), 0.869)
+})
+
+test_that("tied statistics are as extreme as each other", {
+  # Table 2 of Homma and Yoshida (2026), pi1 = 0.3, C = 0.30. In the Phase 2
+  # analysis (38 per group) the tables (23, 14) and (24, 15) have the same
+  # statistic and neither is significant.
+  des <- design_2in1(y = endpoint_binary(p_trt = 0.35, p_ctl = 0.05),
+                     n = c(38, 76, 126), cutpoint = 0.3,
+                     cutpoint_scale = "effect")
+  expect_equal(oc_2in1(des, method = "exact", test = "zpool")[["power"]],
+               0.9313778629593084, tolerance = 1e-12)
+  expect_equal(oc_2in1(des, method = "exact", test = "boschloo")[["power"]],
+               0.9304650703187833, tolerance = 1e-12)
 })
 
 test_that("exact calculation checks the design", {

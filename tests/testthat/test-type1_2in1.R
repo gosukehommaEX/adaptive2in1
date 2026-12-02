@@ -51,6 +51,20 @@ test_that("exact type I error rate for binary endpoints", {
   expect_error(type1_2in1(des, method = "exact", p_grid = 2), "'p_grid'")
 })
 
+test_that("exact test size counts tied statistics as equally extreme", {
+  # Table 2 of Homma and Yoshida (2026), pi1 = 0.3, C = 0.30; the article
+  # reports 0.0197 for both tests, computed with tied tables ordered by
+  # adaptive2in1binary. Expected values computed independently in Python.
+  des <- design_2in1(y = endpoint_binary(p_trt = 0.35, p_ctl = 0.05),
+                     n = c(38, 76, 126), cutpoint = 0.3,
+                     cutpoint_scale = "effect")
+  expect_equal(type1_2in1(des, method = "exact", test = "zpool")$max_type1,
+               0.019129052175094034, tolerance = 1e-12)
+  expect_equal(type1_2in1(des, method = "exact",
+                          test = "boschloo")$max_type1,
+               0.01905176759101658, tolerance = 1e-12)
+})
+
 test_that("exact test size reproduces Homma and Yoshida (2026), Table 2", {
   # pi1 = 0.1, C = 0.15: test size of the Boschloo test 0.0195
   des <- design_2in1(y = endpoint_binary(p_trt = 0.35, p_ctl = 0.05),

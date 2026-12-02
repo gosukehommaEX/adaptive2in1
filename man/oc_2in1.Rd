@@ -72,7 +72,13 @@ the Fisher exact test (\code{"fisher"}), the Fisher mid-P test
 (\code{"zpool"}) or the Boschloo exact unconditional test
 (\code{"boschloo"}). The numbers of patients in each group,
 \code{n * allocation} and \code{n * (1 - allocation)}, must be whole
-numbers.
+numbers. The p-value of the two unconditional tests is the maximum over
+the common response probability (on \code{seq(0, 1, length.out = 100)})
+of the probability of the tables whose statistic is at least as extreme,
+tables with the same value of the statistic included (Homma and Yoshida,
+2026, Appendix A). The adaptive2in1binary package accumulates tied tables
+in their order instead, so its results for these two tests can differ
+slightly.
 }
 \examples{
 des <- design_2in1(y = endpoint_continuous(delta = 0.3),
