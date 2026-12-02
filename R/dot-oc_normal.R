@@ -5,18 +5,23 @@
 #' rejection probabilities of a 2-in-1 design for given means of the three
 #' test statistics.
 #'
+#' With the weighted (CHW) test, \code{design$corr} and \code{means} refer
+#' to the weighted statistics. Designs with sample size re-estimation are
+#' passed to \code{.oc_ssr()}.
+#'
 #' @param design An object of class \code{design_2in1}.
-#' @param means Numeric vector of length 3: the means of the statistics of X,
-#'   Y and Z.
+#' @param means Numeric vector of length 3: the means of the statistics of X
+#'   and of the two final analyses (see \code{.final_means()}).
 #'
 #' @return A named numeric vector with the elements \code{prob_expand},
-#'   \code{power_phase2}, \code{power_phase3}, \code{power} and
-#'   \code{expected_n}.
+#'   \code{power_phase2}, \code{power_phase3}, \code{power},
+#'   \code{expected_n} and \code{expected_n_phase3}.
 #'
 #' @importFrom stats pnorm
 #' @keywords internal
 #' @noRd
 .oc_normal <- function(design, means) {
+  if (!is.null(design$ssr)) return(.oc_ssr(design, means))
   means <- unname(means)
   a <- design$cutpoint_z - means[1]
   b2 <- design$crit[1] - means[2]
@@ -31,5 +36,6 @@
   p_expand <- 1 - p_stay
   c(prob_expand = p_expand, power_phase2 = power2, power_phase3 = power3,
     power = power2 + power3,
-    expected_n = design$n[2] + p_expand * (design$n[3] - design$n[2]))
+    expected_n = design$n[2] + p_expand * (design$n[3] - design$n[2]),
+    expected_n_phase3 = design$n[3])
 }

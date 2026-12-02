@@ -38,7 +38,8 @@
 #' taken as the statistic correlation divided by \code{sqrt(n[1] / n[k])}.
 #'
 #' @param design An object created by \code{\link{design_2in1}} with
-#'   \code{z = NULL}.
+#'   \code{z = NULL}, the conventional final test and no sample size
+#'   re-estimation.
 #' @param theta_x Estimate of the effect on X at the interim analysis. It
 #'   determines the path taken.
 #' @param theta_final Estimate of the effect on the final endpoint at the
@@ -105,6 +106,10 @@ estimate_2in1 <- function(design, theta_x, theta_final, theta_u = NULL,
                           cba_se = c("exact", "bai")) {
   if (!inherits(design, "design_2in1")) {
     stop("'design' must be created by design_2in1().", call. = FALSE)
+  }
+  if (.is_extended(design)) {
+    stop("estimate_2in1() is not available with the weighted test or ",
+         "sample size re-estimation.", call. = FALSE)
   }
   if (!design$same[["yz"]]) {
     stop("estimate_2in1() requires Y and Z to be the same endpoint.",

@@ -115,3 +115,65 @@ test_that("exact calculation checks the design", {
   expect_error(oc_2in1(des_b, method = "exact", test = "logrank"),
                "should be one of")
 })
+
+# Expected values for the weighted (CHW) test and for sample size
+# re-estimation were computed independently in Python by quadrature over the
+# interim statistic (scipy.integrate.quad) with the formulas of Li et al.
+# (2024, equations (3) and (7) to (9)), Cui et al. (2019) and Bai and Deng
+# (2019, equation (3)).
+li_design <- function(final_test = "standard") {
+  design_2in1(y = endpoint_tte(hr = 0.7), z = endpoint_tte(hr = 0.7),
+              x = endpoint_binary(p_trt = 0.25, p_ctl = 0.1),
+              n = c(120, 118, 180), cutpoint = 2.206,
+              stat_corr = c(xy = 0.7, xz = 0.5 * sqrt(60 / 180)),
+              final_test = final_test,
+              ssr = ssr_2in1("li2024", n_max = 330, n_interim = 60))
+}
+
+test_that("rule li2024 matches independent values", {
+  oc <- oc_2in1(li_design())
+  expect_equal(oc$prob_expand, 0.4998579232051863, tolerance = 1e-9)
+  expect_equal(oc$power_phase2, 0.12216894205575453, tolerance = 1e-9)
+  expect_equal(oc$power_phase3, 0.43569185119236753, tolerance = 1e-9)
+  expect_equal(oc$expected_n, 177.18074378466596, tolerance = 1e-9)
+  expect_equal(oc$expected_n_phase3, 236.39512997050744, tolerance = 1e-9)
+  oc_w <- oc_2in1(li_design("chw"))
+  expect_equal(oc_w$power_phase3, 0.4335600678227859, tolerance = 1e-9)
+  expect_equal(oc_w$expected_n, oc$expected_n)
+  des_s <- design_2in1(y = endpoint_continuous(delta = 0.25),
+                       n = c(100, 200, 400), cutpoint = 1,
+                       ssr = ssr_2in1("li2024", n_max = 800))
+  oc_s <- oc_2in1(des_s)
+  expect_equal(oc_s$prob_expand, 0.5987063256829237, tolerance = 1e-9)
+  expect_equal(oc_s$power_phase2, 0.055611412609688826, tolerance = 1e-9)
+  expect_equal(oc_s$power_phase3, 0.5240785631361843, tolerance = 1e-9)
+  expect_equal(oc_s$expected_n, 363.68609774302826, tolerance = 1e-9)
+})
+
+test_that("rule cui2019 matches independent values", {
+  des <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                     n = c(160, 200, 1050), cutpoint = 0.7941494110820878,
+                     final_test = "chw", chw_weight = 0.6,
+                     ssr = ssr_2in1("cui2019", p_switch = 0.5,
+                                    n_switch = 270))
+  oc <- oc_2in1(des)
+  expect_equal(oc$prob_expand, 0.8650335699127194, tolerance = 1e-9)
+  expect_equal(oc$power_phase2, 0.007021033969900937, tolerance = 1e-9)
+  expect_equal(oc$power_phase3, 0.803021921434347, tolerance = 1e-9)
+  expect_equal(oc$expected_n, 435.2417700271152, tolerance = 1e-9)
+  expect_equal(oc$expected_n_phase3, 471.9452495362125, tolerance = 1e-9)
+  null <- oc_2in1(des, theta = c(x = 0, y = 0, z = 0))
+  expect_equal(null$power, 0.025, tolerance = 1e-9)
+  expect_equal(null$expected_n, 337.5248331019759, tolerance = 1e-9)
+})
+
+test_that("the weighted test without re-estimation matches Python", {
+  des <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                     n = c(100, 200, 600), cutpoint = 1.5,
+                     final_test = "chw")
+  oc <- oc_2in1(des)
+  expect_equal(oc$power_phase2, 0.15910081264437406, tolerance = 1e-9)
+  expect_equal(oc$power_phase3, 0.4975179867073064, tolerance = 1e-9)
+  expect_equal(oc$expected_n_phase3, 600)
+  expect_error(oc_2in1(des, method = "exact"), "not available")
+})

@@ -29,7 +29,35 @@ print.design_2in1 <- function(x, ...) {
               x$cutpoint_z, x$cutpoint_effect))
   cat(sprintf("  One-sided alpha: Phase 2 %g, Phase 3 %g\n", x$alpha[1],
               x$alpha[2]))
-  cat(sprintf("  Correlation of statistics: X-Y %.4f, X-Z %.4f\n",
-              x$corr[["xy"]], x$corr[["xz"]]))
+  if (identical(x$final_test, "chw")) {
+    cat(sprintf("  Final test: weighted (CHW) statistic, weight %.4f%s\n",
+                x$chw_weight,
+                if (isTRUE(x$chw_phase2)) "" else " (Phase 3 path only)"))
+    cat(sprintf(paste0("  Correlation of X with the final statistics: ",
+                       "Phase 2 %.4f, Phase 3 %.4f\n"),
+                x$corr[["xy"]], x$corr[["xz"]]))
+  } else {
+    cat(sprintf("  Correlation of statistics: X-Y %.4f, X-Z %.4f\n",
+                x$corr[["xy"]], x$corr[["xz"]]))
+  }
+  if (!is.null(x$ssr)) {
+    s <- x$ssr
+    unit_z <- if (x$z$type == "tte") "events" else "patients"
+    if (s$rule == "li2024") {
+      cat(sprintf(paste0("  Sample size re-estimation (Li et al., 2024): ",
+                         "interim %g, planned %g, maximum %g (%s)\n"),
+                  s$n_interim, x$n[3], s$n_max, unit_z))
+      cat(sprintf(paste0("    Target conditional power %g; correlation of X ",
+                         "with the interim statistic of Z %.4f\n"),
+                  s$power, s$corr_xz1))
+    } else {
+      cat(sprintf(paste0("  Sample size re-estimation (Cui et al., 2019): ",
+                         "between %g and %g (%s)\n"), x$n[2], x$n[3],
+                  unit_z))
+      cat(sprintf(paste0("    Target conditional power %g, used when the ",
+                         "conditional power at %g exceeds %g\n"),
+                  s$power, s$n_switch, s$p_switch))
+    }
+  }
   invisible(x)
 }

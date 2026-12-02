@@ -14,3 +14,10 @@ test_that("the exact test size is printed", {
                                  p_grid = c(0.2, 0.4))),
                 "test size")
 })
+
+test_that("the correlation condition is not applicable with re-estimation", {
+  des <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                     n = c(100, 200, 400), cutpoint = 1,
+                     ssr = ssr_2in1("li2024", n_max = 800))
+  expect_output(print(type1_2in1(des)), "not applicable")
+})

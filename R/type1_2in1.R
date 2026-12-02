@@ -15,7 +15,12 @@
 #' design. The type I error rate does not exceed the nominal level for any
 #' standardized cutpoint when the correlation of X with Y is not smaller than
 #' that with Z and the two final analyses use the same level (Chen et al.,
-#' 2018).
+#' 2018). With the weighted (CHW) test and the same level in both
+#' analyses, the type I error rate equals the level (Bai and Deng, 2019).
+#' With sample size re-estimation (\code{\link{ssr_2in1}}), this condition
+#' does not apply (\code{condition} is \code{NA}); the type I error rate can
+#' exceed the level for low cutpoints, and \code{\link{cmin_2in1}} gives the
+#' cutpoint above which it does not (Li et al., 2024).
 #'
 #' With \code{method = "exact"} (the same binary endpoint at all analyses;
 #' see \code{\link{oc_2in1}}), the common response probability of the two
@@ -29,7 +34,9 @@
 #'   mean of the statistic of X) over which the type I error rate is
 #'   evaluated when X is a different endpoint. The default is
 #'   \code{seq(-5, 5, by = 0.01)}. Used only with \code{method = "normal"}.
-#' @param method \code{"normal"} (the default) or \code{"exact"}.
+#' @param method \code{"normal"} (the default) or \code{"exact"}. The exact
+#'   calculation is not available with the weighted test or sample size
+#'   re-estimation.
 #' @param test Test of the final analyses for \code{method = "exact"}; see
 #'   \code{\link{oc_2in1}}. The default is \code{"wald"}.
 #' @param p_grid Common response probabilities over which the type I error
@@ -49,7 +56,8 @@
 #'   and \code{type1}, or of \code{p} and \code{type1} for
 #'   \code{method = "exact"}, or \code{NULL}), \code{condition} (logical:
 #'   whether the correlation of X with Y is not smaller than that with Z;
-#'   \code{NA} for \code{method = "exact"}), \code{method}, \code{test}
+#'   \code{NA} for \code{method = "exact"} and with sample size
+#'   re-estimation), \code{method}, \code{test}
 #'   (\code{NULL} for \code{method = "normal"}) and \code{design}.
 #'
 #' @references
@@ -60,6 +68,14 @@
 #' Homma G, Yoshida T (2026). Analytical evaluation of the 2-in-1 adaptive
 #' design for binary endpoints. Statistics in Medicine, 45, e70349.
 #' \doi{10.1002/sim.70349}
+#'
+#' Bai X, Deng Q (2019). Applying CHW method to 2-in-1 design: gain or lose?
+#' Journal of Biopharmaceutical Statistics, 29(4), 714-721.
+#' \doi{10.1080/10543406.2019.1633656}
+#'
+#' Li R, Wu L, Liu R, Lin J (2024). Flexible seamless 2-in-1 design with
+#' sample size adaptation. Journal of Biopharmaceutical Statistics.
+#' \doi{10.1080/10543406.2024.2330211}
 #'
 #' @examples
 #' des <- design_2in1(y = endpoint_tte(hr = 0.7), n = c(100, 200, 400),
@@ -85,6 +101,10 @@ type1_2in1 <- function(design, shift = seq(-5, 5, by = 0.01),
   method <- match.arg(method)
   test <- match.arg(test)
   if (method == "exact") {
+    if (.is_extended(design)) {
+      stop("method = \"exact\" is not available with the weighted test ",
+           "or sample size re-estimation.", call. = FALSE)
+    }
     if (!is.numeric(p_grid) || length(p_grid) < 1L || anyNA(p_grid) ||
         any(p_grid < 0) || any(p_grid > 1)) {
       stop("'p_grid' must be a numeric vector of values in [0, 1].",
@@ -126,7 +146,8 @@ type1_2in1 <- function(design, shift = seq(-5, 5, by = 0.01),
   structure(list(type1 = type1, max_type1 = max_type1,
                  shift_at_max = shift_at_max, p_at_max = NA_real_,
                  curve = curve,
-                 condition = design$corr[["xy"]] >= design$corr[["xz"]],
+                 condition = if (is.null(design$ssr))
+                   design$corr[["xy"]] >= design$corr[["xz"]] else NA,
                  method = method, test = NULL, design = design),
             class = "type1_2in1")
 }

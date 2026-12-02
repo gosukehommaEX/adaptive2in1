@@ -81,3 +81,11 @@ test_that("invalid inputs are rejected", {
   expect_error(estimate_2in1(des_z, theta_x = 0.1, theta_final = 0.2),
                "same endpoint")
 })
+
+test_that("the weighted test and re-estimation are rejected", {
+  des_w <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                       n = c(100, 200, 600), cutpoint = 1.5,
+                       final_test = "chw")
+  expect_error(estimate_2in1(des_w, theta_x = 0.35, theta_final = 0.28),
+               "not available")
+})

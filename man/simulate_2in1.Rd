@@ -8,7 +8,8 @@ simulate_2in1(design, nsim = 10000, seed = NULL, n_patients = NULL)
 }
 \arguments{
 \item{design}{An object created by \code{\link{design_2in1}} with integer
-sample sizes.}
+sample sizes (and, with sample size re-estimation, an integer
+\code{n_interim} and a finite maximum).}
 
 \item{nsim}{Number of simulated trials. The default is 10000.}
 
@@ -25,8 +26,14 @@ analysis), \code{theta_x}, \code{theta_y}, \code{theta_z} (the
 corresponding effect estimates), \code{theta_u} (the estimate of the
 final endpoint on the interim patients), \code{theta_x2},
 \code{theta_x3} (the estimates of X on the Phase 2 and Phase 3
-patients), \code{expand} (logical) and \code{reject} (logical: whether
-the final analysis of the path taken is significant).
+patients), \code{z_interim} (only with sample size re-estimation: the
+interim statistic of Z), \code{expand} (logical), \code{n_final} (the
+final sample size of the path taken), \code{stat_final} (the statistic
+of the final analysis of the path taken: the weighted statistic with the
+CHW test) and \code{reject} (logical: whether the final analysis of the
+path taken is significant). With sample size re-estimation, \code{z_z},
+\code{theta_z} and \code{theta_x3} are computed on the first \code{n*}
+patients.
 }
 \description{
 Simulates trials of a 2-in-1 design from patient-level data and returns
@@ -55,6 +62,18 @@ times, and the analyses are made at the \code{n[1]}-th, \code{n[2]}-th
 and \code{n[3]}-th events with the log-rank statistic. The effect
 estimates are the Peto estimates of the negative log hazard ratio.
 }
+
+With the weighted (CHW) test, the statistic of the patients after the
+interim analysis is recovered from the conventional statistics as in
+\code{\link{analyze_2in1}}. With sample size re-estimation
+(\code{\link{ssr_2in1}}; continuous and binary endpoints only), the
+patients are generated up to the maximum sample size, the interim
+statistic of Z is computed on the first \code{n_interim} patients, and
+the Phase 3 analysis uses the first \code{n*} patients, where \code{n*}
+is the re-estimated sample size rounded up to an integer. With rule
+\code{"li2024"} and a different X endpoint, \code{n_interim} must be at
+least \code{n[1]}, so that X does not depend on the patients after the
+interim analysis of Z, as the normal approximation assumes.
 }
 \examples{
 des <- design_2in1(y = endpoint_continuous(delta = 0.3),

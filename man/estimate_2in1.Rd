@@ -19,7 +19,8 @@ estimate_2in1(
 }
 \arguments{
 \item{design}{An object created by \code{\link{design_2in1}} with
-\code{z = NULL}.}
+\code{z = NULL}, the conventional final test and no sample size
+re-estimation.}
 
 \item{theta_x}{Estimate of the effect on X at the interim analysis. It
 determines the path taken.}

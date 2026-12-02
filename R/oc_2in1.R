@@ -14,6 +14,14 @@
 #' values. With \code{method = "simulation"}, they are the proportions in
 #' patient-level simulations by \code{\link{simulate_2in1}}.
 #'
+#' With the weighted (CHW) final test of \code{\link{design_2in1}}, the
+#' same formulas apply to the weighted statistics, whose correlation with X
+#' is \code{sqrt(w)} (Bai and Deng, 2019). With sample size re-estimation
+#' (\code{\link{ssr_2in1}}), the probability of the Phase 3 path is an
+#' integral over the interim statistic, computed numerically (Li et al.,
+#' 2024; Cui et al., 2019), and the expected sample size averages the
+#' re-estimated sample size; it is infinite when the maximum is infinite.
+#'
 #' With \code{method = "exact"} (binary endpoints only, the same endpoint at
 #' all three analyses), the probabilities are computed exactly by summing
 #' binomial probabilities over all numbers of responders at the three stages
@@ -42,9 +50,12 @@
 #'   endpoints. Missing elements keep the design values. Used only with
 #'   \code{method = "normal"}; for a simulation, change the endpoints
 #'   instead. The information is not recomputed, so for a binary endpoint
-#'   it stays that of the design proportions.
+#'   it stays that of the design proportions. With the weighted test of a
+#'   design whose X, Y and Z are the same endpoint, give the same value to
+#'   all three.
 #' @param method \code{"normal"} (the default), \code{"simulation"} or
-#'   \code{"exact"}.
+#'   \code{"exact"}. The exact calculation is not available with the
+#'   weighted test or sample size re-estimation.
 #' @param nsim Number of simulated trials for \code{method = "simulation"}.
 #'   The default is 10000.
 #' @param seed Optional random seed for \code{method = "simulation"}.
@@ -55,7 +66,9 @@
 #'
 #' @return An object of class \code{oc_2in1}: a list with the elements
 #'   \code{prob_expand}, \code{power_phase2}, \code{power_phase3},
-#'   \code{power}, \code{expected_n}, \code{method}, \code{mc_se} (Monte
+#'   \code{power}, \code{expected_n}, \code{expected_n_phase3} (the
+#'   expected sample size given expansion: \code{n[3]} without sample size
+#'   re-estimation), \code{method}, \code{mc_se} (Monte
 #'   Carlo standard errors of the probabilities for a simulation, otherwise
 #'   \code{NULL}), \code{test} (the test for \code{method = "exact"},
 #'   otherwise \code{NULL}) and \code{design}.
@@ -69,6 +82,18 @@
 #' design for binary endpoints. Statistics in Medicine, 45, e70349.
 #' \doi{10.1002/sim.70349}
 #'
+#' Bai X, Deng Q (2019). Applying CHW method to 2-in-1 design: gain or lose?
+#' Journal of Biopharmaceutical Statistics, 29(4), 714-721.
+#' \doi{10.1080/10543406.2019.1633656}
+#'
+#' Cui L, Hung HMJ, Wang SJ (2019). Commentary on "Applying CHW method to
+#' 2-in-1 design: gain or lose". Journal of Biopharmaceutical Statistics,
+#' 29(4), 722-727. \doi{10.1080/10543406.2019.1634088}
+#'
+#' Li R, Wu L, Liu R, Lin J (2024). Flexible seamless 2-in-1 design with
+#' sample size adaptation. Journal of Biopharmaceutical Statistics.
+#' \doi{10.1080/10543406.2024.2330211}
+#'
 #' @examples
 #' des <- design_2in1(y = endpoint_continuous(delta = 0.3),
 #'                    n = c(100, 200, 600), cutpoint = 1.5)
@@ -81,6 +106,14 @@
 #'                      n = c(14, 52, 126), cutpoint = 0.15,
 #'                      cutpoint_scale = "effect")
 #' oc_2in1(des_b, method = "exact", test = "boschloo")
+#'
+#' # Sample size re-estimation (Cui et al., 2019, Table 2, delta = 0.3)
+#' des_c <- design_2in1(y = endpoint_continuous(delta = 0.3),
+#'                      n = c(160, 200, 1050), cutpoint = 0.794,
+#'                      final_test = "chw", chw_weight = 0.6,
+#'                      ssr = ssr_2in1("cui2019", p_switch = 0.5,
+#'                                     n_switch = 270))
+#' oc_2in1(des_c)
 #'
 #' @export
 oc_2in1 <- function(design, theta = NULL,
@@ -97,6 +130,10 @@ oc_2in1 <- function(design, theta = NULL,
     if (!is.null(theta)) {
       stop("'theta' is used only with method = \"normal\".", call. = FALSE)
     }
+    if (.is_extended(design)) {
+      stop("method = \"exact\" is not available with the weighted test ",
+           "or sample size re-estimation.", call. = FALSE)
+    }
     N <- .binary_stage_sizes(design)
     res <- .power_2in1_binary(
       design$y$p_trt, design$y$p_ctl, N[["N11"]], N[["N21"]], N[["N12"]],
@@ -104,7 +141,7 @@ oc_2in1 <- function(design, theta = NULL,
       design$alpha[1], design$alpha[2], .test_name(test))[1, ]
     res <- c(prob_expand = res[["Go.prob"]], power_phase2 = res[["Power.2"]],
              power_phase3 = res[["Power.3"]], power = res[["Power.Total"]],
-             expected_n = res[["ESS"]])
+             expected_n = res[["ESS"]], expected_n_phase3 = design$n[3])
     mc_se <- NULL
   } else if (method == "normal") {
     th <- c(x = design$x$theta, y = design$y$theta, z = design$z$theta)
@@ -116,7 +153,7 @@ oc_2in1 <- function(design, theta = NULL,
       }
       th[names(theta)] <- theta
     }
-    res <- .oc_normal(design, th * sqrt(design$info))
+    res <- .oc_normal(design, .final_means(design, th))
     mc_se <- NULL
   } else {
     if (!is.null(theta)) {
@@ -126,9 +163,11 @@ oc_2in1 <- function(design, theta = NULL,
     p2 <- mean(!sim$expand & sim$reject)
     p3 <- mean(sim$expand & sim$reject)
     pe <- mean(sim$expand)
+    n3 <- if (is.null(design$ssr)) design$n[3] else
+      if (any(sim$expand)) mean(sim$n_final[sim$expand]) else NA_real_
     res <- c(prob_expand = pe, power_phase2 = p2, power_phase3 = p3,
-             power = p2 + p3,
-             expected_n = design$n[2] + pe * (design$n[3] - design$n[2]))
+             power = p2 + p3, expected_n = mean(sim$n_final),
+             expected_n_phase3 = n3)
     se <- function(p) sqrt(p * (1 - p) / nsim)
     mc_se <- c(prob_expand = se(pe), power_phase2 = se(p2),
                power_phase3 = se(p3), power = se(p2 + p3))

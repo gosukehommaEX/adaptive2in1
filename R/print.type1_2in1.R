@@ -35,7 +35,12 @@ print.type1_2in1 <- function(x, digits = 5, ...) {
   }
   cat(sprintf("  Nominal levels: Phase 2 %g, Phase 3 %g\n",
               x$design$alpha[1], x$design$alpha[2]))
-  cat("  Correlation condition (X-Y >= X-Z):",
-      if (x$condition) "holds" else "does not hold", "\n")
+  if (is.na(x$condition)) {
+    cat("  Correlation condition: not applicable with sample size",
+        "re-estimation (see cmin_2in1())\n")
+  } else {
+    cat("  Correlation condition (X-Y >= X-Z):",
+        if (x$condition) "holds" else "does not hold", "\n")
+  }
   invisible(x)
 }

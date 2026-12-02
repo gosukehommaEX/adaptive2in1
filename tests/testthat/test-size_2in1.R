@@ -86,3 +86,10 @@ test_that("exact sample size checks the design", {
   expect_error(size_2in1(des_b, method = "exact", test = "logrank"),
                "should be one of")
 })
+
+test_that("the weighted test and re-estimation are rejected", {
+  des_s <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                       n = c(100, 200, 400), cutpoint = 1,
+                       ssr = ssr_2in1("li2024", n_max = 800))
+  expect_error(size_2in1(des_s), "not available")
+})

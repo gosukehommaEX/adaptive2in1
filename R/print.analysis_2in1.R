@@ -20,9 +20,18 @@ print.analysis_2in1 <- function(x, ...) {
               x$cutpoint_z,
               if (x$path == "phase3") "expand to Phase 3" else
                 "stay in Phase 2"))
+  if (!is.null(x$n_final)) {
+    cat(sprintf("  Final sample size: %g\n", x$n_final))
+  }
   if (!is.na(x$z_final)) {
-    cat(sprintf("  Final statistic %.4f vs critical value %.4f ",
-                x$z_final, x$critical))
+    if (isTRUE(x$weighted)) {
+      cat(sprintf("  Conventional final statistic %.4f\n", x$z_final))
+      cat(sprintf("  Weighted (CHW) statistic %.4f vs critical value %.4f ",
+                  x$statistic, x$critical))
+    } else {
+      cat(sprintf("  Final statistic %.4f vs critical value %.4f ",
+                  x$z_final, x$critical))
+    }
     cat(sprintf("(one-sided p = %.4g): %s\n", x$p_value,
                 if (x$reject) "reject H0" else "do not reject H0"))
   }

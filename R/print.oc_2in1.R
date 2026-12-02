@@ -27,6 +27,10 @@ print.oc_2in1 <- function(x, digits = 4, ...) {
   cat("  Overall rejection probability:      ", f(x$power), "\n")
   cat(sprintf("  Expected sample size (%s): %s\n", unit,
               formatC(x$expected_n, format = "f", digits = 1)))
+  if (!is.null(x$design$ssr)) {
+    cat(sprintf("  Expected sample size given expansion (%s): %s\n", unit,
+                formatC(x$expected_n_phase3, format = "f", digits = 1)))
+  }
   if (!is.null(x$mc_se)) {
     cat("  Monte Carlo standard error of the overall probability:",
         f(x$mc_se[["power"]]), "\n")

@@ -31,7 +31,8 @@
 #' smallest overall. The cutpoint is kept on the effect scale (the observed
 #' difference in proportions), as in Homma and Yoshida (2026).
 #'
-#' @param design An object created by \code{\link{design_2in1}}.
+#' @param design An object created by \code{\link{design_2in1}} with the
+#'   conventional final test and no sample size re-estimation.
 #' @param power Target overall power, a single number in (0, 1). The default
 #'   is 0.8.
 #' @param max_factor Largest multiplication factor of the sample sizes of
@@ -78,6 +79,10 @@ size_2in1 <- function(design, power = 0.8, max_factor = 100,
                                "zpool", "boschloo")) {
   if (!inherits(design, "design_2in1")) {
     stop("'design' must be created by design_2in1().", call. = FALSE)
+  }
+  if (.is_extended(design)) {
+    stop("size_2in1() is not available with the weighted test or ",
+         "sample size re-estimation.", call. = FALSE)
   }
   if (!is.numeric(power) || length(power) != 1L || power <= 0 ||
       power >= 1) {

@@ -4,7 +4,7 @@
 \alias{analyze_2in1}
 \title{Final Analysis of a 2-in-1 Trial}
 \usage{
-analyze_2in1(design, z_x, z_final = NULL)
+analyze_2in1(design, z_x, z_final = NULL, z_interim = NULL, n_final = NULL)
 }
 \arguments{
 \item{design}{An object created by \code{\link{design_2in1}}.}
@@ -15,22 +15,59 @@ analyze_2in1(design, z_x, z_final = NULL)
 Y at the Phase 2 analysis if \code{z_x} is below the cutpoint,
 otherwise Z at the Phase 3 analysis. \code{NULL} (the default) returns
 only the interim decision.}
+
+\item{z_interim}{Observed statistic of Z on the \code{n_interim} patients
+of rule \code{"li2024"} of sample size re-estimation. \code{NULL} (the
+default) means \code{z_x}, which is allowed only when X is the same
+endpoint as Z. Not used otherwise.}
+
+\item{n_final}{Sample size of the final analysis actually reached, used
+for the weighted test. \code{NULL} (the default) means the planned or
+re-estimated sample size.}
 }
 \value{
 An object of class \code{analysis_2in1}: a list with the elements
 \code{path} (\code{"phase2"} or \code{"phase3"}), \code{z_x},
 \code{cutpoint_z}, \code{z_final}, \code{critical} (the critical value
 of the path), \code{p_value} (the one-sided p-value of the final
-analysis) and \code{reject} (logical, \code{NA} without
-\code{z_final}).
+analysis), \code{reject} (logical, \code{NA} without \code{z_final}),
+\code{statistic} (the statistic compared with the critical value: the
+weighted statistic with the CHW test, otherwise \code{z_final}),
+\code{n_final} (the planned or re-estimated final sample size of the
+path, or the value given) and \code{weighted} (logical: whether the
+path uses the weighted statistic).
 }
 \description{
 Applies the decision rule and the final test of a 2-in-1 design to the
 observed test statistics.
 }
+\details{
+With sample size re-estimation (\code{\link{ssr_2in1}}), the final sample
+size of the Phase 3 path is computed from the interim statistic: the
+statistic of Z on \code{n_interim} patients (\code{z_interim}) for rule
+\code{"li2024"}, or \code{z_x} for rule \code{"cui2019"}.
+
+With the weighted (CHW) test, \code{z_final} is still the conventional
+statistic of all patients of the path. The statistic of the patients
+enrolled after the interim analysis is recovered as \code{V = (z_final *
+sqrt(n_final) - U * sqrt(n_u)) / sqrt(n_final - n_u)}, where \code{U} is
+the interim statistic of the final endpoint on \code{n_u} patients
+(\code{z_x} on \code{n[1]}, or \code{z_interim} on \code{n_interim} with
+rule \code{"li2024"}), and the test uses \code{sqrt(w) * U + sqrt(1 - w)
+* V}. This assumes that the information is proportional to the sample
+size (the number of events for a time-to-event endpoint).
+}
 \examples{
 des <- design_2in1(y = endpoint_continuous(delta = 0.3),
                    n = c(100, 200, 600), cutpoint = 1.5)
 analyze_2in1(des, z_x = 1.8, z_final = 2.4)
+
+# Re-estimated sample size (Cui et al., 2019)
+des_c <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                     n = c(160, 200, 1050), cutpoint = 0.794,
+                     final_test = "chw", chw_weight = 0.6,
+                     ssr = ssr_2in1("cui2019", p_switch = 0.5,
+                                    n_switch = 270))
+analyze_2in1(des_c, z_x = 2)$n_final
 
 }

@@ -22,10 +22,13 @@ oc_2in1(
 endpoints. Missing elements keep the design values. Used only with
 \code{method = "normal"}; for a simulation, change the endpoints
 instead. The information is not recomputed, so for a binary endpoint
-it stays that of the design proportions.}
+it stays that of the design proportions. With the weighted test of a
+design whose X, Y and Z are the same endpoint, give the same value to
+all three.}
 
 \item{method}{\code{"normal"} (the default), \code{"simulation"} or
-\code{"exact"}.}
+\code{"exact"}. The exact calculation is not available with the
+weighted test or sample size re-estimation.}
 
 \item{nsim}{Number of simulated trials for \code{method = "simulation"}.
 The default is 10000.}
@@ -40,7 +43,9 @@ methods use the Wald statistic.}
 \value{
 An object of class \code{oc_2in1}: a list with the elements
 \code{prob_expand}, \code{power_phase2}, \code{power_phase3},
-\code{power}, \code{expected_n}, \code{method}, \code{mc_se} (Monte
+\code{power}, \code{expected_n}, \code{expected_n_phase3} (the
+expected sample size given expansion: \code{n[3]} without sample size
+re-estimation), \code{method}, \code{mc_se} (Monte
 Carlo standard errors of the probabilities for a simulation, otherwise
 \code{NULL}), \code{test} (the test for \code{method = "exact"},
 otherwise \code{NULL}) and \code{design}.
@@ -58,6 +63,14 @@ normal distributions of the test statistics (Chen et al., 2018), where
 \code{c} is the cutpoint and \code{w2}, \code{w3} are the critical
 values. With \code{method = "simulation"}, they are the proportions in
 patient-level simulations by \code{\link{simulate_2in1}}.
+
+With the weighted (CHW) final test of \code{\link{design_2in1}}, the
+same formulas apply to the weighted statistics, whose correlation with X
+is \code{sqrt(w)} (Bai and Deng, 2019). With sample size re-estimation
+(\code{\link{ssr_2in1}}), the probability of the Phase 3 path is an
+integral over the interim statistic, computed numerically (Li et al.,
+2024; Cui et al., 2019), and the expected sample size averages the
+re-estimated sample size; it is infinite when the maximum is infinite.
 
 With \code{method = "exact"} (binary endpoints only, the same endpoint at
 all three analyses), the probabilities are computed exactly by summing
@@ -93,6 +106,14 @@ des_b <- design_2in1(y = endpoint_binary(p_trt = 0.35, p_ctl = 0.05),
                      cutpoint_scale = "effect")
 oc_2in1(des_b, method = "exact", test = "boschloo")
 
+# Sample size re-estimation (Cui et al., 2019, Table 2, delta = 0.3)
+des_c <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                     n = c(160, 200, 1050), cutpoint = 0.794,
+                     final_test = "chw", chw_weight = 0.6,
+                     ssr = ssr_2in1("cui2019", p_switch = 0.5,
+                                    n_switch = 270))
+oc_2in1(des_c)
+
 }
 \references{
 Chen C, Anderson K, Mehrotra DV, Rubin EH, Tse A (2018). A 2-in-1 adaptive
@@ -102,4 +123,16 @@ Clinical Trials, 64, 238-242. \doi{10.1016/j.cct.2017.09.006}
 Homma G, Yoshida T (2026). Analytical evaluation of the 2-in-1 adaptive
 design for binary endpoints. Statistics in Medicine, 45, e70349.
 \doi{10.1002/sim.70349}
+
+Bai X, Deng Q (2019). Applying CHW method to 2-in-1 design: gain or lose?
+Journal of Biopharmaceutical Statistics, 29(4), 714-721.
+\doi{10.1080/10543406.2019.1633656}
+
+Cui L, Hung HMJ, Wang SJ (2019). Commentary on "Applying CHW method to
+2-in-1 design: gain or lose". Journal of Biopharmaceutical Statistics,
+29(4), 722-727. \doi{10.1080/10543406.2019.1634088}
+
+Li R, Wu L, Liu R, Lin J (2024). Flexible seamless 2-in-1 design with
+sample size adaptation. Journal of Biopharmaceutical Statistics.
+\doi{10.1080/10543406.2024.2330211}
 }

@@ -13,7 +13,8 @@ size_2in1(
 )
 }
 \arguments{
-\item{design}{An object created by \code{\link{design_2in1}}.}
+\item{design}{An object created by \code{\link{design_2in1}} with the
+conventional final test and no sample size re-estimation.}
 
 \item{power}{Target overall power, a single number in (0, 1). The default
 is 0.8.}

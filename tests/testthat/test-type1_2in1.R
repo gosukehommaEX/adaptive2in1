@@ -74,3 +74,19 @@ test_that("exact test size reproduces Homma and Yoshida (2026), Table 2", {
   expect_equal(round(t1$max_type1, 4), 0.0195)
   expect_lte(t1$max_type1, 0.025)
 })
+
+# Bai and Deng (2019): with X, Y and Z the same endpoint, the weighted test
+# keeps the type I error rate at alpha for any cutpoint.
+test_that("the weighted test keeps the level", {
+  des <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                     n = c(100, 200, 600), cutpoint = 1.5,
+                     final_test = "chw")
+  t1 <- type1_2in1(des)
+  expect_equal(t1$type1, 0.025, tolerance = 1e-9)
+  expect_true(t1$condition)
+  expect_error(type1_2in1(des, method = "exact"), "not available")
+  des_s <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                       n = c(100, 200, 400), cutpoint = 1,
+                       ssr = ssr_2in1("li2024", n_max = 800))
+  expect_true(is.na(type1_2in1(des_s)$condition))
+})
