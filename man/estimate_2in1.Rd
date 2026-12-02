@@ -61,7 +61,10 @@ the path and the unconditional correlation of the two estimates.
 \code{"exact"} uses the covariance given the path from the truncated
 normal distribution of the interim statistic. The two agree for
 \code{cba_all} when X is the same endpoint as Y and Z, and differ
-otherwise.}
+otherwise. With \code{"bai"}, the interval of \code{cba_s2} given the
+Phase 2 path can be slightly too narrow: in the patient-level
+simulation of \code{inst/validation/validate_estimators.R}, its 95\\%
+interval covered about 0.94, against about 0.95 with \code{"exact"}.}
 }
 \value{
 An object of class \code{estimate_2in1}, a data frame with one row

@@ -5,18 +5,24 @@
 #   - overall median bias of the median unbiased estimate (zero);
 #   - coverage of the 95% intervals of the median unbiased estimate
 #     (overall) and of the conditional bias adjusted estimates (conditional
-#     on each path), which should be close to 0.95.
+#     on each path), which should be close to 0.95, with both covariance
+#     rules of estimate_2in1() (cba_se = "bai" and "exact").
 # Verdict PASS when the difference is within 4 Monte Carlo standard errors
 # (for coverage, of a proportion with p = 0.95; for the median, of the
-# sample median of a normal variable).
+# sample median of a normal variable). Items registered in explained.csv
+# (key "design|item") get EXPLAINED when the simulation agrees with the
+# independent reference value given there within 4 Monte Carlo standard
+# errors, and FAIL otherwise.
 #
 # Run from the package root after devtools::load_all():
-#   source("inst/validation/validate_estimators.R")   # about 2 minutes
+#   source("inst/validation/validate_estimators.R")   # about 4 minutes
 
 TAMPER <- FALSE  # TRUE adds 0.02 to the simulated summaries (must FAIL)
 NSIM <- 20000
 out_dir <- file.path("inst", "validation", "results")
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+explained <- utils::read.csv(file.path("inst", "validation", "explained.csv"))
+explained <- explained[explained$script == "validate_estimators.R", ]
 
 run <- function(des, label, seed) {
   sim <- simulate_2in1(des, nsim = NSIM, seed = seed)
@@ -29,11 +35,16 @@ run <- function(des, label, seed) {
     xs2 <- (des$n[k] * xf - des$n[1] * s$theta_x) / (des$n[k] - des$n[1])
     e <- estimate_2in1(des, theta_x = s$theta_x, theta_final = fin,
                        theta_u = s$theta_u, theta_x_final = xf,
-                       theta_x_stage2 = xs2)
-    c(e$estimate, e$lower, e$upper)
-  }, numeric(15)))
-  colnames(est) <- paste(rep(c("est", "lo", "up"), each = 5),
-                         c("naive", "mean", "median", "cba_all", "cba_s2"),
+                       theta_x_stage2 = xs2, cba_se = "bai")
+    ex <- estimate_2in1(des, theta_x = s$theta_x, theta_final = fin,
+                        theta_u = s$theta_u, theta_x_final = xf,
+                        theta_x_stage2 = xs2, cba_se = "exact")
+    c(e$estimate, ex$estimate[4:5], e$lower, ex$lower[4:5], e$upper,
+      ex$upper[4:5])
+  }, numeric(21)))
+  colnames(est) <- paste(rep(c("est", "lo", "up"), each = 7),
+                         c("naive", "mean", "median", "cba_all", "cba_s2",
+                           "cba_all_exact", "cba_s2_exact"),
                          sep = "_")
   cover <- function(m, idx) {
     mean(est[idx, paste0("lo_", m)] <= th & est[idx, paste0("up_", m)] >= th)
@@ -43,10 +54,15 @@ run <- function(des, label, seed) {
   out <- list()
   addrow <- function(item, target, value, se) {
     value <- value + bump
+    verdict <- if (abs(value - target) <= 4 * se) "PASS" else "FAIL"
+    key <- paste(label, item, sep = "|")
+    if (key %in% explained$item) {
+      ref <- explained$reference[explained$item == key]
+      verdict <- if (abs(value - ref) <= 4 * se) "EXPLAINED" else "FAIL"
+    }
     out[[length(out) + 1L]] <<- data.frame(
       design = label, item = item, target = target, simulation = value,
-      mc_se = se, difference = value - target,
-      verdict = if (abs(value - target) <= 4 * se) "PASS" else "FAIL")
+      mc_se = se, difference = value - target, verdict = verdict)
   }
   if (des$same[["xy"]]) {
     i1 <- des$info[["x"]]
@@ -67,8 +83,11 @@ run <- function(des, label, seed) {
   for (path in c("phase2", "phase3")) {
     idx <- which(if (path == "phase3") sim$expand else !sim$expand)
     for (m in c("cba_all", "cba_s2")) {
-      addrow(sprintf("%s: coverage given %s", m, path), 0.95,
-             cover(m, idx), se_p(length(idx)))
+      for (rule in c("bai", "exact")) {
+        col <- if (rule == "bai") m else paste0(m, "_exact")
+        addrow(sprintf("%s (cba_se = %s): coverage given %s", m, rule,
+                       path), 0.95, cover(col, idx), se_p(length(idx)))
+      }
     }
   }
   do.call(rbind, out)
