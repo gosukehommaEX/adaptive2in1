@@ -17,6 +17,7 @@ reference:
       - design_kin1
       - path_kin1
       - paths_select
+      - paths_enrich
       - corr_2in1
       - bound_2in1
       - graph_2in1
@@ -27,6 +28,8 @@ reference:
       - cutpoint_2in1
       - size_2in1
       - simulate_2in1
+      - fulldata_2in1
+      - bcr_2in1
   - title: Analysis
     contents:
       - analyze_2in1

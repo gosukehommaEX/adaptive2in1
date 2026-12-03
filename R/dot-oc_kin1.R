@@ -61,6 +61,11 @@
   prob <- vapply(res, function(v) v[["region"]], numeric(1))
   reject <- vapply(res, function(v) v[["any"]], numeric(1))
   n <- vapply(design$paths, function(p) p$n, numeric(1))
+  # Paths with sample size re-estimation: expected sample size on the path
+  for (k in which(vapply(design$paths, function(p) !is.null(p$ssr),
+                         logical(1)))) {
+    if (prob[k] > 0) n[k] <- attr(res[[k]], "n_sum") / prob[k]
+  }
   hyp_reject <- vapply(hyps, function(h) {
     sum(vapply(res, function(v) if (h %in% names(v)) v[[h]] else 0,
                numeric(1)))

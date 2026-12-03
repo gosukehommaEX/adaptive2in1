@@ -6,7 +6,8 @@
 #' path and having at least one statistic of the set above its boundary:
 #' \code{P(region) - P(region, T < b)}. With \code{complement = TRUE},
 #' \code{P(not region) = 1 - P(region)} and
-#' \code{P(not region, T < b) = P(T < b) - P(region, T < b)}.
+#' \code{P(not region, T < b) = P(T < b) - P(region, T < b)}. A path with
+#' sample size re-estimation is handled by \code{.kin1_ssr_prob()}.
 #'
 #' @param path An object of class \code{path_kin1}.
 #' @param corr Correlation matrix of the statistics.
@@ -19,6 +20,7 @@
 #' @keywords internal
 #' @noRd
 .kin1_path_prob <- function(path, corr, mu, sets) {
+  if (!is.null(path$ssr)) return(.kin1_ssr_prob(path, corr, mu, sets))
   rs <- names(path$region)
   lo <- vapply(path$region, function(v) v[1], numeric(1))
   hi <- vapply(path$region, function(v) v[2], numeric(1))

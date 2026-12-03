@@ -9,7 +9,9 @@ path_kin1(
   complement = FALSE,
   tests,
   hypothesis = NULL,
-  n = NA_real_
+  n = NA_real_,
+  ssr = NULL,
+  interim = NULL
 )
 }
 \arguments{
@@ -33,12 +35,22 @@ statistic of \code{tests} (named like \code{tests}, or in the same
 order). \code{NULL} (the default) means a single hypothesis \code{"H"}.}
 
 \item{n}{Sample size at the end of the path, used for the expected sample
-size. The default is \code{NA}.}
+size. The default is \code{NA}. With \code{ssr}, the planned sample
+size (required).}
+
+\item{ssr}{\code{NULL} (the default) or an object created by
+\code{\link{ssr_2in1}} with rule \code{"li2024"} and
+\code{n_interim}: sample size re-estimation of the path.}
+
+\item{interim}{With \code{ssr}, the name of the interim statistic of the
+endpoint tested on the path (for example \code{"Z1F"}); it is a
+statistic of the correlation matrix of \code{\link{design_kin1}}.}
 }
 \value{
 An object of class \code{path_kin1}: a list with the elements
 \code{region}, \code{complement}, \code{tests}, \code{hypothesis}
-(named by the test statistics) and \code{n}.
+(named by the test statistics), \code{n}, \code{ssr} and
+\code{interim}.
 }
 \description{
 Specifies one path of a design created by \code{\link{design_kin1}}: the
@@ -55,6 +67,19 @@ al., 2020, Section 4.1). A hypothesis is rejected on the path when at
 least one of its test statistics exceeds its boundary, so that several
 statistics of one hypothesis form a group sequential test and statistics
 of several hypotheses with fixed boundaries a weighted Bonferroni test.
+
+With \code{ssr}, the sample size of the path is re-estimated from its
+interim statistic \code{interim} by the rule "li2024" of
+\code{\link{ssr_2in1}} (Tian et al., 2025): \code{n} is the planned
+sample size, \code{n_interim} of the rule the sample size at the interim
+statistic, and the path has one test statistic, the final statistic of
+the endpoint of \code{interim} computed on all the patients of the path
+and compared with its boundary (the standard test). Its mean in
+\code{\link{design_kin1}} is the mean at the planned sample size; the
+mean of the interim statistic is derived from it, and its correlations
+with the decision statistics are those of \code{interim} in the
+correlation matrix. Given the interim statistic, the decision statistics
+and the increment of the final statistic are independent.
 }
 \examples{
 # Phase 3 path with two analyses of Z after X >= 0.5
@@ -65,9 +90,19 @@ path_kin1(region = list(X = c(0.5, Inf)),
 path_kin1(region = list(X = c(0.5, Inf)), tests = c(Z1 = NA, Z2 = NA),
           hypothesis = c("PFS", "OS"))
 
+# Phase 3 path with 200 planned events, re-estimated from the interim
+# statistic Z1 at 80 events up to 330 events (Tian et al., 2025)
+path_kin1(region = list(X = c(0.5, Inf)), tests = c(Z = qnorm(0.975)),
+          n = 200, ssr = ssr_2in1("li2024", n_max = 330, n_interim = 80),
+          interim = "Z1")
+
 }
 \references{
 Chen C, Li W, Deng Q (2020). Extensions of the 2-in-1 adaptive design.
 Contemporary Clinical Trials, 95, 106053.
 \doi{10.1016/j.cct.2020.106053}
+
+Tian Z, Wu L, Liu R, Lin J (2025). A flexible seamless phase 2/3 design
+with biomarker-driven subgroup enrichment and sample size re-estimation.
+Pharmaceutical Statistics, 24, e70026. \doi{10.1002/pst.70026}
 }

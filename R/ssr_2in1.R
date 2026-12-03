@@ -77,8 +77,8 @@
 #' 29(4), 722-727. \doi{10.1080/10543406.2019.1634088}
 #'
 #' Li R, Wu L, Liu R, Lin J (2024). Flexible seamless 2-in-1 design with
-#' sample size adaptation. Journal of Biopharmaceutical Statistics.
-#' \doi{10.1080/10543406.2024.2330211}
+#' sample size adaptation. Journal of Biopharmaceutical Statistics, 34(6),
+#' 1007-1025. \doi{10.1080/10543406.2024.2330211}
 #'
 #' @examples
 #' # Li et al. (2024): 60 of 180 planned OS events at the interim analysis,

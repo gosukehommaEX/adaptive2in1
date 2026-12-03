@@ -34,6 +34,12 @@
 #' least one hypothesis is rejected exactly when a statistic exceeds this
 #' boundary, and later steps can only reject more.
 #'
+#' A path with sample size re-estimation (\code{ssr} of
+#' \code{\link{path_kin1}}; Tian et al., 2025) needs the correlations of
+#' its interim statistic with its decision statistics; the probability of
+#' rejection on the path is a one-dimensional integral over the interim
+#' statistic. Such a path cannot be used with \code{graph}.
+#'
 #' @param corr Correlation matrix of the statistics, with the statistic
 #'   names as row and column names.
 #' @param paths A list of paths created by \code{\link{path_kin1}}. The
@@ -49,7 +55,8 @@
 #' @return An object of class \code{design_kin1}: a list with the elements
 #'   \code{corr}, \code{paths}, \code{mean} (named by statistic),
 #'   \code{decision} (names of the decision statistics that are not tested
-#'   on any path), \code{tested} (names of the test statistics) and
+#'   on any path), \code{tested} (names of the test statistics and of the
+#'   interim statistics of paths with sample size re-estimation) and
 #'   \code{structure} (the recognized structure used for the correlation
 #'   conditions of \code{\link{type1_2in1}}: \code{"cutpoints"},
 #'   \code{"sequential"}, \code{"rectangle"} or \code{"general"}) and
@@ -76,6 +83,10 @@
 #' phase 2 trial for treatment or dose selection into a phase 3 trial.
 #' Statistics in Biopharmaceutical Research, 14(3), 334-341.
 #' \doi{10.1080/19466315.2021.1914717}
+#'
+#' Tian Z, Wu L, Liu R, Lin J (2025). A flexible seamless phase 2/3 design
+#' with biomarker-driven subgroup enrichment and sample size re-estimation.
+#' Pharmaceutical Statistics, 24, e70026. \doi{10.1002/pst.70026}
 #'
 #' Zhang X, Jia H, Xing L, Chen C (2024). Application of group sequential
 #' methods to the 2-in-1 design and its extensions for interim monitoring.
@@ -141,12 +152,15 @@ design_kin1 <- function(corr, paths, mean = 0, graph = NULL) {
   names(paths) <- pn
   for (k in seq_along(paths)) {
     p <- paths[[k]]
-    s <- c(names(p$region), names(p$tests))
+    s <- c(names(p$region), names(p$tests), p$interim)
     if (!all(s %in% nm)) {
       stop(sprintf("Path \"%s\" uses statistics that are not in 'corr': %s.",
                    pn[k], paste(setdiff(s, nm), collapse = ", ")),
            call. = FALSE)
     }
+    # With sample size re-estimation, the final statistic enters only
+    # through the interim statistic
+    if (!is.null(p$ssr)) s <- c(names(p$region), p$interim)
     r <- corr[s, s, drop = FALSE]
     if (anyNA(r)) {
       stop(sprintf(paste0("Path \"%s\" needs the correlations of all its ",
@@ -178,6 +192,10 @@ design_kin1 <- function(corr, paths, mean = 0, graph = NULL) {
            "('graph').", call. = FALSE)
     }
   } else {
+    if (any(vapply(paths, function(p) !is.null(p$ssr), logical(1)))) {
+      stop("A design with a graph cannot have sample size re-estimation ",
+           "('ssr' of path_kin1()).", call. = FALSE)
+    }
     if (!inherits(graph, "graph_2in1")) {
       stop("'graph' must be NULL or an object created by graph_2in1().",
            call. = FALSE)
@@ -229,7 +247,9 @@ design_kin1 <- function(corr, paths, mean = 0, graph = NULL) {
     }
     mu[names(mean)] <- mean
   }
-  tested <- unique(unlist(lapply(paths, function(p) names(p$tests))))
+  tested <- unique(unlist(lapply(paths, function(p) {
+    c(names(p$tests), p$interim)
+  })))
   decision <- setdiff(unique(unlist(lapply(paths, function(p) {
     names(p$region)
   }))), tested)

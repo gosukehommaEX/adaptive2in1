@@ -26,7 +26,8 @@ paths; the boundaries of all paths must then be \code{NA}.}
 An object of class \code{design_kin1}: a list with the elements
 \code{corr}, \code{paths}, \code{mean} (named by statistic),
 \code{decision} (names of the decision statistics that are not tested
-on any path), \code{tested} (names of the test statistics) and
+on any path), \code{tested} (names of the test statistics and of the
+interim statistics of paths with sample size re-estimation) and
 \code{structure} (the recognized structure used for the correlation
 conditions of \code{\link{type1_2in1}}: \code{"cutpoints"},
 \code{"sequential"}, \code{"rectangle"} or \code{"general"}) and
@@ -65,6 +66,12 @@ graph, \code{qnorm(1 - w_j * alpha)} with the initial weight \code{w_j}
 of the hypothesis of each statistic (\code{Inf} for a weight of 0): at
 least one hypothesis is rejected exactly when a statistic exceeds this
 boundary, and later steps can only reject more.
+
+A path with sample size re-estimation (\code{ssr} of
+\code{\link{path_kin1}}; Tian et al., 2025) needs the correlations of
+its interim statistic with its decision statistics; the probability of
+rejection on the path is a one-dimensional integral over the interim
+statistic. Such a path cannot be used with \code{graph}.
 }
 \examples{
 # Zhang et al. (2024): group sequential Phase 3 with two analyses
@@ -117,6 +124,10 @@ Jin M, Zhang P (2022). A seamless adaptive 2-in-1 design expanding a
 phase 2 trial for treatment or dose selection into a phase 3 trial.
 Statistics in Biopharmaceutical Research, 14(3), 334-341.
 \doi{10.1080/19466315.2021.1914717}
+
+Tian Z, Wu L, Liu R, Lin J (2025). A flexible seamless phase 2/3 design
+with biomarker-driven subgroup enrichment and sample size re-estimation.
+Pharmaceutical Statistics, 24, e70026. \doi{10.1002/pst.70026}
 
 Zhang X, Jia H, Xing L, Chen C (2024). Application of group sequential
 methods to the 2-in-1 design and its extensions for interim monitoring.

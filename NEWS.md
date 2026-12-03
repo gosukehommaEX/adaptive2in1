@@ -1,3 +1,29 @@
+# adaptive2in1 0.3.0
+
+* `paths_enrich()` creates the four paths of a 2-in-1 design with
+  biomarker-driven subgroup enrichment (Wu and Lin, 2024), used with
+  `design_kin1()`. `cmin_2in1()` accepts designs created by
+  `design_kin1()`: all cutpoints move together (Tian et al., 2025), or,
+  with `free`, the type I error rate is maximized over the cutpoint of the
+  subgroup (Wu and Lin, 2024).
+* `path_kin1()` gains the arguments `ssr` and `interim`: sample size
+  re-estimation of a path by rule `"li2024"` of `ssr_2in1()` from an interim
+  statistic (Tian et al., 2025). `oc_2in1()` and `type1_2in1()` integrate
+  over the interim statistic, and `method = "simulation"` draws the final
+  statistic from the re-estimated sample size.
+* `fulldata_2in1()` simulates the interim decision with the full data
+  strategy of Bai and Deng (2023): the final endpoint where it is observed
+  and its prediction from an intermediate endpoint for the other patients.
+* `bcr_2in1()` computes the benefit-cost ratio of the cutpoint of the
+  interim decision under a discrete prior distribution of the effect and
+  finds the cutpoint that maximizes it (Sun et al., 2020).
+* New reproduction scripts (Wu and Lin, 2024; Tian et al., 2025; Bai and
+  Deng, 2023; Sun et al., 2020) and validation scripts (subgroup
+  enrichment and Chen, Sun and Zhang, 2023; re-estimation in general
+  designs; full data strategy; benefit-cost ratio).
+* The volume and pages of Li et al. (2024, Journal of Biopharmaceutical
+  Statistics) are added to the references.
+
 # adaptive2in1 0.2.0
 
 * `design_2in1()` gains the weighted (CHW) final test with

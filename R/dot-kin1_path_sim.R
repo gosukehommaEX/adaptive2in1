@@ -12,7 +12,10 @@
 #' hypothesis is rejected when one of its statistics exceeds its boundary;
 #' with a graph, by the sequentially rejective procedure of the graph
 #' applied to the p-values \code{1 - pnorm(T)} (1 for the hypotheses not
-#' tested on the path).
+#' tested on the path). With sample size re-estimation, the interim
+#' statistic is drawn with the decision statistics, and the final statistic
+#' from the interim statistic, the re-estimated sample size and an
+#' independent increment.
 #'
 #' @param path An object of class \code{path_kin1}.
 #' @param corr Correlation matrix of the statistics.
@@ -23,20 +26,45 @@
 #' @param nsim Number of draws.
 #'
 #' @return A named numeric vector: \code{region}, \code{any} and one
-#'   element per hypothesis of the path.
+#'   element per hypothesis of the path; with sample size re-estimation,
+#'   the attribute \code{n_sum} (mean of the sample size times the
+#'   indicator of the path).
 #'
 #' @importFrom mvtnorm rmvnorm
-#' @importFrom stats pnorm
+#' @importFrom stats pnorm rnorm
 #' @keywords internal
 #' @noRd
 .kin1_path_sim <- function(path, corr, mu, graph, W, nsim) {
   rs <- names(path$region)
   ts <- names(path$tests)
-  s <- c(rs, ts)
-  z <- mvtnorm::rmvnorm(nsim, mean = unname(mu[s]),
+  ssr <- !is.null(path$ssr)
+  s <- if (ssr) c(rs, path$interim) else c(rs, ts)
+  m <- mu[s]
+  if (ssr) {
+    root <- mu[[ts]] / sqrt(path$n)
+    ni <- path$ssr$n_interim
+    m[[path$interim]] <- root * sqrt(ni)
+  }
+  z <- mvtnorm::rmvnorm(nsim, mean = unname(m),
                         sigma = unname(corr[s, s, drop = FALSE]),
                         method = "chol")
   colnames(z) <- s
+  if (ssr) {
+    z1 <- z[, path$interim]
+    pseudo <- list(ssr = path$ssr, n = c(NA_real_, NA_real_, path$n),
+                   crit = c(NA, path$tests[[1]]))
+    ns <- .n_star(pseudo, z1)
+    inc <- ns - ni
+    fin <- is.finite(ns)
+    zf <- rep(0, nsim)
+    w <- rnorm(nsim, mean = root * sqrt(pmax(inc, 0)))
+    zf[fin] <- (z1[fin] * sqrt(ni) + w[fin] * sqrt(inc[fin])) /
+      sqrt(ns[fin])
+    # Infinite sample size (only at Z1 = 0 without a maximum): the limit
+    zf[!fin] <- if (root != 0) sign(root) * Inf else w[!fin]
+    z <- cbind(z, zf)
+    colnames(z)[ncol(z)] <- ts
+  }
   inr <- rep(TRUE, nsim)
   for (v in rs) {
     inr <- inr & z[, v] >= path$region[[v]][1] & z[, v] < path$region[[v]][2]
@@ -57,5 +85,7 @@
     rej <- .graph_reject(W, pv, graph$alpha)$rejected[, h, drop = FALSE]
   }
   rej <- rej & inr
-  c(region = mean(inr), any = mean(rowSums(rej) > 0), colMeans(rej))
+  out <- c(region = mean(inr), any = mean(rowSums(rej) > 0), colMeans(rej))
+  if (ssr) attr(out, "n_sum") <- mean(ifelse(inr, ns, 0))
+  out
 }

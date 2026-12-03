@@ -1,0 +1,263 @@
+---
+title: "Subgroup enrichment and interim decisions"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Subgroup enrichment and interim decisions}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+```{r setup}
+library(adaptive2in1)
+```
+
+## Overview
+
+This vignette describes extensions of the 2-in-1 design in which the
+interim decision chooses the population of the trial, uses an
+intermediate endpoint, or is set by the costs and benefits of the
+development. The general designs of `vignette("extensions")` are used
+throughout.
+
+| Article | Extension | Functions |
+|---|---|---|
+| Wu and Lin (2024) | Biomarker-driven subgroup enrichment | `paths_enrich()`, `cmin_2in1(free = )` |
+| Tian et al. (2025) | Enrichment with sample size re-estimation | `path_kin1(ssr = , interim = )`, `cmin_2in1()` |
+| Chen, Sun and Zhang (2023) | Expansion to a broader population | `design_kin1()`, `type1_2in1()` |
+| Bai and Deng (2023) | Interim decision with an intermediate endpoint | `design_2in1()`, `fulldata_2in1()` |
+| Sun et al. (2020) | Cutpoint that maximizes a benefit-cost ratio | `bcr_2in1()` |
+
+## Subgroup enrichment
+
+In the design of Wu and Lin (2024) the trial starts in the full
+population, and the interim decision uses the statistic of the full
+population, XF, and that of a biomarker-positive subgroup, XS. When XF is
+below the cutpoint c the trial stays in Phase 2, otherwise it expands to
+Phase 3; in each case the subgroup is chosen when XS is at least d.
+`paths_enrich()` creates the four paths. With a subgroup fraction
+$\tau$, an interim information fraction $t$ and patient-level
+correlations $\rho_{XY}$ and $\rho_{XZ}$, `corr_2in1()` gives the
+correlations of equations (2) to (4) of the article from the information
+of each statistic, except corr(XF, ZS) $= \rho_{XZ}\sqrt{\tau t}$: the
+interim patients of the full population and the Phase 3 patients of the
+subgroup are not nested, so this correlation is given.
+
+```{r}
+b <- qnorm(0.975)
+tests <- list(phase2_full = c(YF = b), phase2_sub = c(YS = b),
+              phase3_full = c(ZF = b), phase3_sub = c(ZS = b))
+wu <- function(c, d, tau = 0.5, t = 0.7, rxy = 0.7, rxz = 0.5) {
+  R <- corr_2in1(data.frame(name = c("XF", "XS", "YF", "YS", "ZF", "ZS"),
+                            endpoint = rep(c("X", "Y", "Z"), each = 2),
+                            info = c(t, t * tau, t, t * tau, 1, tau)),
+                 endpoint_corr = c(X.Y = rxy, X.Z = rxz),
+                 given = c(XF.ZS = rxz * sqrt(tau * t)))
+  design_kin1(R, paths_enrich(c, d, tests = tests))
+}
+des_w <- wu(c = 0.03, d = 0.03)
+oc_w <- oc_2in1(des_w)
+oc_w$paths[, c("path", "prob", "reject")]
+```
+
+Under the null hypothesis (all means zero) the overall type I error rate is
+`r signif(oc_w$power, 3)`. The type I error rate depends on both cutpoints.
+Wu and Lin (2024) define $C_{min}$ as the smallest c for which the type I
+error rate, maximized over the subgroup cutpoint $d \ge c$, does not
+exceed the level; `cmin_2in1()` with `free = "XS"` computes it.
+
+```{r}
+cm_w <- cmin_2in1(wu(c = 0, d = 0), free = "XS")
+```
+
+With $\tau = 0.5$, $t = 0.7$, $\rho_{XY} = 0.7$ and $\rho_{XZ} = 0.5$,
+$C_{min}$ is `r round(cm_w, 2)` (Table 1 of the article gives 0.03).
+`inst/reproduce/reproduce_Wu2024.R` reproduces the 63 cells of Table 1.
+
+## Enrichment with sample size re-estimation
+
+Tian et al. (2025) add sample size re-estimation to the Phase 3 paths: the
+number of events of each Phase 3 path is re-estimated from an interim
+statistic of the final endpoint (Z1F in the full population, Z1S in the
+subgroup) by the rule of Li et al. (2024), `ssr_2in1("li2024")`. A path
+created by `path_kin1()` (here by `paths_enrich()`) takes the rule with
+`ssr` and the name of its interim statistic with `interim`, and the
+correlation matrix contains the decision statistics and the interim
+statistics. `oc_2in1()` integrates over the interim statistic. Below, the
+full population has 80 of 200 planned events at the interim analysis (at
+most 330), and the subgroup 40 of 110 (at most 170).
+
+```{r}
+tian <- function(c, d) {
+  st <- sqrt(0.5)
+  s <- c("XF", "XS", "YF", "YS", "Z1F", "ZF", "Z1S", "ZS")
+  R <- matrix(NA_real_, 8, 8, dimnames = list(s, s))
+  diag(R) <- 1
+  set <- function(u, v, r) R[u, v] <<- R[v, u] <<- r
+  set("XF", "XS", st)
+  set("XF", "YF", 0.7)
+  set("XS", "YS", 0.7)
+  set("XS", "YF", st * 0.7)
+  set("XF", "YS", st * 0.7)
+  set("XF", "Z1F", 0.5)
+  set("XS", "Z1F", st * 0.5)
+  set("XS", "Z1S", 0.5)
+  set("XF", "Z1S", st * 0.5)
+  design_kin1(R, paths_enrich(
+    c, d, tests = tests, n = c(phase3_full = 200, phase3_sub = 110),
+    ssr = list(phase3_full = ssr_2in1("li2024", n_max = 330, n_interim = 80),
+               phase3_sub = ssr_2in1("li2024", n_max = 170, n_interim = 40)),
+    interim = c(phase3_full = "Z1F", phase3_sub = "Z1S")))
+}
+null <- c(XF = 0, XS = 0, YF = 0, YS = 0, ZF = 0, ZS = 0)
+oc_t <- oc_2in1(tian(0, 0.5), theta = null)
+cm_t <- cmin_2in1(tian(0, 0.5), interval = c(-2, 2))
+```
+
+With c = 0 and d = 0.5 the type I error rate is
+`r signif(oc_t$power, 3)`. Tian et al. (2025) fix $\Delta = d - c$ and
+define $C_{min}$ by $T(C_{min}, C_{min} + \Delta) = \alpha$; without
+`free`, `cmin_2in1()` moves all cutpoints together and gives
+`r round(cm_t, 3)` for $\Delta = 0.5$ (the article gives -0.296).
+
+## Expansion to a broader population
+
+Chen, Sun and Zhang (2023) start the trial in the biomarker-positive
+population. The trial stays in Phase 2 when X < C1, expands to Phase 3 in
+the same population (Z1) when C1 $\le$ X < C2, and expands to the broader
+population when X $\ge$ C2, where the positive population (Z1+) and the
+other patients (Z2) are tested at $\alpha_1$ and $\alpha_2$ with
+$\alpha_1 + \alpha_2 = \alpha$. The design is a general design with three
+paths. The numbers of patients below are assumptions (the article gives
+none): 100 patients for X and Y, 300 for Z1, 400 for Z1+ and 800 for Z2
+(other patients only, so that Z2 is independent of X).
+
+```{r}
+za <- qnorm(0.975)
+R_c <- corr_2in1(data.frame(name = c("X", "Y", "Z1", "Z1p", "Z2"),
+                            endpoint = c("X", "Y", "Z", "Z", "Z"),
+                            info = c(100, 100, 300, 400, 800)),
+                 endpoint_corr = c(X.Y = 0.6, X.Z = 0.3),
+                 given = c(X.Z2 = 0, Z1p.Z2 = 300 / sqrt(400 * 800)))
+des_c <- design_kin1(R_c, list(
+  phase2 = path_kin1(list(X = c(-Inf, 0.5)), tests = c(Y = za)),
+  phase3 = path_kin1(list(X = c(0.5, 2)), tests = c(Z1 = za)),
+  broader = path_kin1(list(X = c(2, Inf)),
+                      tests = c(Z1p = qnorm(1 - 0.02),
+                                Z2 = qnorm(1 - 0.005)))))
+t1_c <- type1_2in1(des_c)
+```
+
+With $\rho_{XY} = 0.6 \ge \rho_{XZ} = 0.3$, the type I error rate
+maximized over the mean of X is `r sprintf("%.6f", t1_c$max_type1)`, at most
+0.025 as the article states. `inst/validation/validate_enrich.R` checks the
+statement on a grid of correlations and cutpoints.
+
+## Interim decision with an intermediate endpoint
+
+In the two-stage design of Deng et al. (2018) the decision to expand ("Go
+Fast") is made when the observed effect of the final endpoint on 30
+patients per arm reaches a cutoff. Bai and Deng (2023) compare this
+"primary endpoint strategy" with an "intermediate endpoint strategy" that
+uses an intermediate endpoint available on 45 patients per arm (effect
+0.3, correlation 0.6 with the final endpoint, effect 0.4). Both are designs
+of `design_2in1()` with X on the effect scale.
+
+```{r}
+primary <- design_2in1(y = endpoint_continuous(delta = 0.4),
+                       n = c(60, 120, 200), cutpoint = 0.3,
+                       alpha = c(0.15, 0.05), cutpoint_scale = "effect")
+intermediate <- design_2in1(y = endpoint_continuous(delta = 0.4),
+                            x = endpoint_continuous(delta = 0.3),
+                            n = c(90, 120, 200), cutpoint = 0.2,
+                            alpha = c(0.15, 0.05),
+                            endpoint_corr = c(xy = 0.6),
+                            cutpoint_scale = "effect")
+c(primary = oc_2in1(primary)$prob_expand,
+  intermediate = oc_2in1(intermediate)$prob_expand)
+```
+
+Their "full data strategy" uses the final endpoint of the 30 patients per
+arm who have it and, for the other 15 patients per arm, the final
+endpoint predicted from the intermediate endpoint by a regression fitted
+in each arm. The decision statistic involves estimated regression
+coefficients, so `fulldata_2in1()` simulates it; `n_final` is the number
+of interim patients with the final endpoint, and several cutpoints are
+evaluated on the same simulated trials.
+
+```{r}
+fd <- fulldata_2in1(intermediate, n_final = 60, cutpoint = c(0.28, 0.3),
+                    nsim = 20000, seed = 1)
+fd
+```
+
+With the cutoff 0.3 of the primary endpoint strategy, the probability of
+expansion is about `r round(fd$results$prob_expand[2], 2)` (the article
+gives 0.659 from its simulation).
+
+## Cutpoint that maximizes a benefit-cost ratio
+
+Sun et al. (2020) choose the cutpoint of the interim decision by the
+benefit-cost ratio $U = B / D$: the benefit B adds the values of a positive
+Phase 2 result and a positive Phase 3 result, weighted by their
+probabilities, when the treatment is effective; the cost D adds the cost
+of the Phase 2 part and the cost of the expansion times its probability.
+The effect has a discrete prior distribution, given as one design per
+scenario. In their example the interim decision is made on the objective
+response rate (0.5 versus 0.3) of 40 patients per arm, Phase 2 tests the
+response rate of 240 patients and Phase 3 tests overall survival
+(hazard ratio 0.74) with 460 events. The ORR of the control group, the
+size of the interim analysis and the correlations are not given in the
+article; the values below reproduce the probabilities of expansion of the
+text.
+
+```{r}
+sun <- function(p_trt, hr) {
+  design_2in1(y = endpoint_binary(p_trt = p_trt, p_ctl = 0.3),
+              z = endpoint_tte(hr = hr), n = c(80, 240, 460),
+              cutpoint = 0.1, cutpoint_scale = "effect",
+              stat_corr = c(xy = sqrt(80 / 240), xz = 0))
+}
+bc <- bcr_2in1(list(alternative = sun(0.5, 0.74), null = sun(0.3, 1)),
+               prior = c(0.5, 0.5), cutpoint = seq(-0.1, 0.3, by = 0.01),
+               value = c(phase2 = 1, phase3 = 3),
+               cost = c(phase2 = 240, expansion = 360))
+bc
+```
+
+The ratio is largest when the trial expands at an observed improvement of
+the ORR of about `r round(100 * bc$optimum$cutpoint)`%, as in the article.
+
+## References
+
+Bai X, Deng Q (2023). Incorporating intermediate endpoint in two-stage
+design decision making. Statistics in Biopharmaceutical Research, 15(3),
+510-518.
+
+Chen C, Sun L, Zhang X (2023). A promising biomarker adaptive Phase 2/3
+design - Explained and expanded. Contemporary Clinical Trials
+Communications, 36, 101229.
+
+Deng Q, Bai X, Ting N (2018). Dynamic development paths for expanding a
+proof-of-concept study to explore dose range. Statistics in Medicine,
+37(22), 3244-3253.
+
+Li R, Wu L, Liu R, Lin J (2024). Flexible seamless 2-in-1 design with
+sample size adaptation. Journal of Biopharmaceutical Statistics, 34(6),
+1007-1025.
+
+Sun LZ, Li W, Chen C, Zhao J (2020). Advanced utilization of intermediate
+endpoints for making optimized cost-effective decisions in seamless Phase
+II/III oncology trials. Statistics in Biopharmaceutical Research, 12(2),
+224-233.
+
+Tian Z, Wu L, Liu R, Lin J (2025). A flexible seamless phase 2/3 design
+with biomarker-driven subgroup enrichment and sample size re-estimation.
+Pharmaceutical Statistics, 24, e70026.
+
+Wu L, Lin J (2024). An adaptive seamless 2-in-1 design with
+biomarker-driven subgroup enrichment. Journal of Biopharmaceutical
+Statistics, doi:10.1080/10543406.2024.2341683.

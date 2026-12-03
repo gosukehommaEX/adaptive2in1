@@ -176,8 +176,8 @@ Journal of Biopharmaceutical Statistics, 29(4), 714-721.
 \doi{10.1080/10543406.2019.1633656}
 
 Li R, Wu L, Liu R, Lin J (2024). Flexible seamless 2-in-1 design with
-sample size adaptation. Journal of Biopharmaceutical Statistics.
-\doi{10.1080/10543406.2024.2330211}
+sample size adaptation. Journal of Biopharmaceutical Statistics, 34(6),
+1007-1025. \doi{10.1080/10543406.2024.2330211}
 
 Chen C, Li W, Deng Q (2020). Extensions of the 2-in-1 adaptive design.
 Contemporary Clinical Trials, 95, 106053.

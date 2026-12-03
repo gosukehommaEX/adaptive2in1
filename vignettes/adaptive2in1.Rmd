@@ -123,7 +123,10 @@ overestimate the effect; the conditional bias adjusted estimate
 The weighted final test, sample size re-estimation, and general designs
 with group sequential analyses, several endpoints, decisions over time,
 selection among treatment arms and the graphical approach to multiple
-testing are described in `vignette("extensions")`.
+testing are described in `vignette("extensions")`. Subgroup enrichment,
+the interim decision with an intermediate endpoint and the choice of the
+cutpoint by a benefit-cost ratio are described in
+`vignette("enrichment")`.
 
 ## References
 

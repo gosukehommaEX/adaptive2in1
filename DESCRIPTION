@@ -1,7 +1,7 @@
 Package: adaptive2in1
 Type: Package
 Title: Design and Analysis of 2-in-1 Adaptive Phase 2/3 Designs
-Version: 0.2.0
+Version: 0.3.0
 Authors@R: person(
     given   = "Gosuke",
     family  = "Homma",
@@ -24,9 +24,12 @@ Description: Evaluates and analyzes 2-in-1 adaptive designs, in which an
     covered: the weighted final test, sample size re-estimation of the Phase
     3 path, and general designs specified by the paths of the trial and the
     correlations of their test statistics, with group sequential analyses,
-    several endpoints, decisions over time, selection among treatment arms
-    and the graphical approach to multiple testing (Bretz, Maurer, Brannath
-    and Posch, 2009) <doi:10.1002/sim.3495>.
+    several endpoints, decisions over time, selection among treatment arms,
+    biomarker-driven subgroup enrichment with sample size re-estimation and
+    the graphical approach to multiple testing (Bretz, Maurer, Brannath and
+    Posch, 2009) <doi:10.1002/sim.3495>. The interim decision can use an
+    intermediate endpoint together with the final endpoint, and the cutpoint
+    can be chosen by maximizing a benefit-cost ratio.
 License: GPL (>= 2)
 URL: https://github.com/gosukehommaEX/adaptive2in1
 BugReports: https://github.com/gosukehommaEX/adaptive2in1/issues

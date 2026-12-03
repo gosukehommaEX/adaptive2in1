@@ -75,3 +75,49 @@ jin22_design <- function(graph = graph_g1(), mean = 0) {
 
 # Absolute difference in Monte Carlo standard errors.
 z_mc <- function(estimate, se, reference) abs(estimate - reference) / se
+
+# Design of Wu and Lin (2024) with subgroup fraction tau, interim
+# information fraction t, correlations rho_xz and rho_xy, and cutpoints c
+# and d of the full population and the subgroup.
+wu_design <- function(tau, t, rho_xz, rho_xy, c = 0, d = c) {
+  b <- qnorm(0.975)
+  R <- corr_2in1(data.frame(name = c("XF", "XS", "YF", "YS", "ZF", "ZS"),
+                            endpoint = rep(c("X", "Y", "Z"), each = 2),
+                            info = c(t, t * tau, t, t * tau, 1, tau)),
+                 endpoint_corr = c(X.Y = rho_xy, X.Z = rho_xz),
+                 given = c(XF.ZS = rho_xz * sqrt(tau * t)))
+  design_kin1(R, paths_enrich(c, d, tests = list(
+    phase2_full = c(YF = b), phase2_sub = c(YS = b),
+    phase3_full = c(ZF = b), phase3_sub = c(ZS = b))))
+}
+
+# Design of Tian et al. (2025): the paths of Wu and Lin (2024) with tau =
+# 0.5, rho_xy = 0.7, rho_xz = 0.5 (with the interim statistics Z1F and
+# Z1S) and sample size re-estimation of the Phase 3 paths (80 of 200 and 40
+# of 110 events at the interim analysis, at most 330 and 170).
+tian_design <- function(c = 0, d = 0.5, nmax = c(330, 170)) {
+  b <- qnorm(0.975)
+  st <- sqrt(0.5)
+  s <- c("XF", "XS", "YF", "YS", "Z1F", "ZF", "Z1S", "ZS")
+  R <- matrix(NA_real_, 8, 8, dimnames = list(s, s))
+  diag(R) <- 1
+  set <- function(a, v, w) R[a, v] <<- R[v, a] <<- w
+  set("XF", "XS", st)
+  set("XF", "YF", 0.7)
+  set("XS", "YS", 0.7)
+  set("XS", "YF", st * 0.7)
+  set("XF", "YS", st * 0.7)
+  set("XF", "Z1F", 0.5)
+  set("XS", "Z1F", st * 0.5)
+  set("XS", "Z1S", 0.5)
+  set("XF", "Z1S", st * 0.5)
+  design_kin1(R, paths_enrich(
+    c, d, tests = list(phase2_full = c(YF = b), phase2_sub = c(YS = b),
+                       phase3_full = c(ZF = b), phase3_sub = c(ZS = b)),
+    n = c(phase3_full = 200, phase3_sub = 110),
+    ssr = list(phase3_full = ssr_2in1("li2024", n_max = nmax[1],
+                                      n_interim = 80),
+               phase3_sub = ssr_2in1("li2024", n_max = nmax[2],
+                                     n_interim = 40)),
+    interim = c(phase3_full = "Z1F", phase3_sub = "Z1S")))
+}

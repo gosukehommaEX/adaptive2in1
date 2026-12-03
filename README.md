@@ -33,7 +33,11 @@ final analysis is tested at its full level. This package implements:
   several endpoints after expansion (Fan et al., 2020), decisions over time
   (Chen et al., 2020), and the graphical approach to multiple testing
   (Bretz et al., 2009) for several endpoints or treatment arms (Jin and
-  Zhang, 2021, 2022). The type I error rate is reported with the sufficient
+  Zhang, 2021, 2022). Biomarker-driven subgroup enrichment (Wu and Lin,
+  2024) with sample size re-estimation of the Phase 3 paths (Tian et al.,
+  2025), the interim decision with an intermediate endpoint (full data
+  strategy; Bai and Deng, 2023) and the cutpoint that maximizes a
+  benefit-cost ratio (Sun et al., 2020). The type I error rate is reported with the sufficient
   conditions on the correlations under which it stays below the level for
   any cutpoints.
 - **Reproduction and validation**: `inst/reproduce/` reproduces the
@@ -57,10 +61,11 @@ devtools::install_github("gosukehommaEX/adaptive2in1", build_vignettes = TRUE)
 | `endpoint_continuous()`, `endpoint_binary()`, `endpoint_tte()` | Specify an endpoint |
 | `design_2in1()` | Specify a 2-in-1 design, with the weighted final test or sample size re-estimation |
 | `ssr_2in1()` | Sample size re-estimation rule of the Phase 3 path |
-| `cmin_2in1()` | Smallest cutpoint for which the type I error rate under re-estimation does not exceed the level |
+| `cmin_2in1()` | Smallest cutpoint for which the type I error rate (under re-estimation, or of a general design) does not exceed the level |
 | `design_kin1()` | Specify a general design by its paths and the correlations of the test statistics |
 | `path_kin1()` | Specify a path: the region of the decision statistics and the tests |
 | `paths_select()` | Paths for the expansion of each treatment arm or endpoint |
+| `paths_enrich()` | Paths of a design with biomarker-driven subgroup enrichment |
 | `corr_2in1()` | Correlation matrix of the test statistics |
 | `bound_2in1()` | Group sequential boundaries (gsDesign) |
 | `graph_2in1()` | Graph of a sequentially rejective multiple test |
@@ -69,6 +74,8 @@ devtools::install_github("gosukehommaEX/adaptive2in1", build_vignettes = TRUE)
 | `cutpoint_2in1()` | Cutpoint for a target probability of expansion |
 | `size_2in1()` | Sample sizes for a target power (normal approximation, or exact calculation for binary endpoints) |
 | `simulate_2in1()` | Patient-level simulation |
+| `fulldata_2in1()` | Interim decision with the full data strategy (intermediate and final endpoints) |
+| `bcr_2in1()` | Benefit-cost ratio and the cutpoint that maximizes it |
 | `analyze_2in1()` | Interim decision and final test, or the tests of the path taken |
 | `estimate_2in1()` | Point estimates and confidence intervals |
 

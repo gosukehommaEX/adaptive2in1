@@ -68,7 +68,13 @@ print.design_kin1 <- function(x, digits = 4, ...) {
               f(x$mean[[v]]))
     }, character(1))
     cat("    Tests: ", paste(tst, collapse = ", "), "\n", sep = "")
-    if (!is.na(p$n)) cat(sprintf("    Sample size: %g\n", p$n))
+    if (!is.null(p$ssr)) {
+      cat(sprintf(paste0("    Sample size re-estimation (li2024) from %s: ",
+                         "planned %g, interim %g, at most %g\n"),
+                  p$interim, p$n, p$ssr$n_interim, p$ssr$n_max))
+    } else if (!is.na(p$n)) {
+      cat(sprintf("    Sample size: %g\n", p$n))
+    }
   }
   invisible(x)
 }

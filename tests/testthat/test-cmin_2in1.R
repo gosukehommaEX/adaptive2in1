@@ -33,6 +33,46 @@ test_that("invalid inputs are rejected", {
   des <- design_2in1(y = endpoint_continuous(delta = 0.3),
                      n = c(100, 200, 600), cutpoint = 1.5)
   expect_error(cmin_2in1(1), "design_2in1")
+  expect_error(cmin_2in1(des, free = "XS"), "design_kin1")
   expect_error(cmin_2in1(des, interval = c(1, 0)), "'interval'")
   expect_error(cmin_2in1(des, level = 1), "'level'")
+})
+
+# Expected values for Wu and Lin (2024) were computed independently in
+# Python (trivariate normal probabilities by Gauss-Legendre quadrature,
+# maximum over d >= c by grid and bounded search, root of the type I error
+# rate minus 0.025 minus 1e-10 by brentq).
+test_that("Cmin of a general design matches independent values", {
+  d <- wu_design(0.5, 0.7, 0.5, 0.7)
+  # Wu and Lin (2024), Table 1 (published 0.03): d >= c maximized
+  expect_equal(cmin_2in1(d, interval = c(-1, 1), free = "XS"),
+               0.02742180492355773, tolerance = 1e-6)
+  # d = c + 0.5 (Tian et al., 2025, definition)
+  d5 <- wu_design(0.5, 0.7, 0.5, 0.7, c = 1, d = 1.5)
+  cm <- cmin_2in1(d5, interval = c(-1, 1))
+  expect_equal(cm, -0.0315289789209875, tolerance = 1e-6)
+  expect_equal(cmin_2in1(d5, interval = c(-1, 1), cutpoint = "XF"), cm)
+  # The default level is 0.025, the level of each path
+  expect_equal(cmin_2in1(d5, interval = c(-1, 1), level = 0.025), cm)
+})
+
+test_that("Cmin of a general design is -Inf when d = c (Wu and Lin)", {
+  d <- wu_design(0.5, 0.7, 0.5, 0.7)
+  expect_warning(cm <- cmin_2in1(d, interval = c(-2, 2)), "below")
+  expect_equal(cm, -Inf)
+})
+
+test_that("invalid inputs for a general design are rejected", {
+  d <- wu_design(0.5, 0.7, 0.5, 0.7)
+  expect_error(cmin_2in1(d, cutpoint = "YF"), "'cutpoint'")
+  expect_error(cmin_2in1(d, free = "XF"), "'free'")
+  expect_error(cmin_2in1(d, free = "W"), "'free'")
+  d2 <- design_kin1(d[["corr"]], paths_enrich(0, c(1, 2), tests = list(
+    phase2_full = c(YF = 2), phase2_sub = c(YS = 2),
+    phase3_full = c(ZF = 2), phase3_sub = c(ZS = 2))))
+  expect_error(cmin_2in1(d2, cutpoint = "XS"), "single finite limit")
+  R <- diag(2)
+  dimnames(R) <- list(c("Y", "Z"), c("Y", "Z"))
+  d3 <- design_kin1(R, list(a = path_kin1(tests = c(Y = 2))))
+  expect_error(cmin_2in1(d3), "no decision statistic")
 })

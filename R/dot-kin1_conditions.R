@@ -80,6 +80,10 @@
                     holds = logical(0), bound = numeric(0),
                     stringsAsFactors = FALSE)
   if (st$type == "general") return(out)
+  # The conditions assume fixed sample sizes
+  if (any(vapply(design$paths, function(p) !is.null(p$ssr), logical(1)))) {
+    return(out)
+  }
   add <- function(condition, reference, holds, bound) {
     out[nrow(out) + 1L, ] <<- list(condition, reference, holds, bound)
   }
