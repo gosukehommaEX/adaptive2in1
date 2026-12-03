@@ -1,4 +1,4 @@
-# adaptive2in1
+# adaptive2in1 <img src="man/figures/logo.png" align="right" height="139" alt="" />
 
 **Design and Analysis of 2-in-1 Adaptive Phase 2/3 Designs**
 

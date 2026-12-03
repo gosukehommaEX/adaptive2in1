@@ -37,3 +37,9 @@ reference:
   - title: Print methods
     contents:
       - starts_with("print.")
+articles:
+  - title: Extensions
+    navbar: Extensions
+    contents:
+      - extensions
+      - enrichment
