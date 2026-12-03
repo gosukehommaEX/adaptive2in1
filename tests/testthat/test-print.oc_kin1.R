@@ -9,3 +9,12 @@ test_that("operating characteristics of a general design are printed", {
                      mean = c(X = 1.2))
   expect_output(print(oc_2in1(des)), "no path is taken: 0.6179")
 })
+
+test_that("simulated characteristics and a graph are printed", {
+  des <- jin21_design()
+  expect_output(print(oc_2in1(des)), "NA \\(with a graph, use method")
+  sim <- oc_2in1(des, method = "simulation", nsim = 1000, seed = 1)
+  expect_output(print(sim), "general design \\(simulation\\)")
+  expect_output(print(sim), "Rejection probability of H1: [0-9.]+ \\(SE ")
+  expect_output(print(sim), "at least one hypothesis: [0-9.]+ \\(SE ")
+})

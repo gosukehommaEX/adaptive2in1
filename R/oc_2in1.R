@@ -53,8 +53,21 @@
 #' algorithm in two and three dimensions and the deterministic algorithm of
 #' Miwa et al. (2003) with 4097 grid points in four or more dimensions (all
 #' from the mvtnorm package; absolute error below 1e-5, usually below 1e-7,
-#' in the checks of \code{inst/validation/validate_kin1_engine.R}). Only
-#' \code{method = "normal"} is available.
+#' in the checks of \code{inst/validation/validate_kin1_engine.R}).
+#'
+#' With a graph (argument \code{graph} of \code{\link{design_kin1}}), the
+#' probability of rejecting at least one hypothesis is computed in the same
+#' way with the boundaries of the first step of the graph, since a
+#' hypothesis can be rejected at a later step only after one is rejected at
+#' the first; the rejection probabilities of the single hypotheses depend
+#' on the later steps and are \code{NA} with \code{method = "normal"}.
+#' With \code{method = "simulation"}, all probabilities are proportions in
+#' \code{nsim} draws of the decision and test statistics of each path from
+#' their multivariate normal distribution (the paths are simulated
+#' separately, so that the probabilities of the paths need not sum exactly
+#' to 1; \code{prob_no_path} is 0 when the regions of the paths cover all
+#' values of the decision statistics). The method \code{"exact"} is not
+#' available.
 #'
 #' @param design An object created by \code{\link{design_2in1}} or
 #'   \code{\link{design_kin1}}.
@@ -68,12 +81,13 @@
 #'   design whose X, Y and Z are the same endpoint, give the same value to
 #'   all three. For a design created by \code{\link{design_kin1}}, a
 #'   numeric vector of means named by statistics, replacing those of the
-#'   design.
+#'   design (used by both methods).
 #' @param method \code{"normal"} (the default), \code{"simulation"} or
 #'   \code{"exact"}. The exact calculation is not available with the
 #'   weighted test or sample size re-estimation.
-#' @param nsim Number of simulated trials for \code{method = "simulation"}.
-#'   The default is 10000.
+#' @param nsim Number of simulated trials for \code{method = "simulation"}
+#'   (for a design created by \code{\link{design_kin1}}, the number of draws
+#'   for each path). The default is 10000.
 #' @param seed Optional random seed for \code{method = "simulation"}.
 #' @param test Test of the final analyses for \code{method = "exact"}:
 #'   \code{"wald"} (the default), \code{"chisq"}, \code{"fisher"},
@@ -98,8 +112,10 @@
 #'   probability of rejecting at least one hypothesis), \code{prob_no_path}
 #'   (the probability that no path is taken), \code{expected_n} (the sum of
 #'   \code{prob * n} over the paths, \code{NA} when a path has no \code{n}
-#'   or when no path can be taken), \code{mean}, \code{method} and
-#'   \code{design}.
+#'   or when no path can be taken), \code{mean}, \code{method},
+#'   \code{mc_se} (for a simulation, a list of the Monte Carlo standard
+#'   errors with the elements \code{paths}, \code{hypotheses} and
+#'   \code{power}, otherwise \code{NULL}) and \code{design}.
 #'
 #' @references
 #' Chen C, Anderson K, Mehrotra DV, Rubin EH, Tse A (2018). A 2-in-1 adaptive
@@ -175,7 +191,7 @@ oc_2in1 <- function(design, theta = NULL,
                     test = c("wald", "chisq", "fisher", "fisher_midp",
                              "zpool", "boschloo")) {
   if (inherits(design, "design_kin1")) {
-    return(.oc_kin1(design, theta, match.arg(method)))
+    return(.oc_kin1(design, theta, match.arg(method), nsim, seed))
   }
   if (!inherits(design, "design_2in1")) {
     stop("'design' must be created by design_2in1() or design_kin1().",

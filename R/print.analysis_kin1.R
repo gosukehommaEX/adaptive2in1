@@ -33,6 +33,11 @@ print.analysis_kin1 <- function(x, ...) {
     return(invisible(x))
   }
   cat(sprintf("  Path taken: \"%s\"\n", x$path))
+  if (!is.null(x$graph)) {
+    cat(sprintf(paste0("  Hypotheses tested by the graph (alpha = %s); ",
+                       "boundaries of the step of each test\n"),
+                format(x$graph$alpha)))
+  }
   t <- x$tests
   for (i in seq_len(nrow(t))) {
     res <- if (is.na(t$z[i])) "not available" else

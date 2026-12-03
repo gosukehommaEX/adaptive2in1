@@ -4,7 +4,7 @@
 \alias{design_kin1}
 \title{General Design with Several Paths}
 \usage{
-design_kin1(corr, paths, mean = 0)
+design_kin1(corr, paths, mean = 0, graph = NULL)
 }
 \arguments{
 \item{corr}{Correlation matrix of the statistics, with the statistic
@@ -17,6 +17,10 @@ names of the list, if given, name the paths; otherwise they are
 \item{mean}{Means of the statistics: a single number for all of them, or
 a numeric vector named by statistics (the others are 0). The default is
 0.}
+
+\item{graph}{\code{NULL} (the default) for fixed boundaries, or an object
+created by \code{\link{graph_2in1}} whose hypotheses are those of the
+paths; the boundaries of all paths must then be \code{NA}.}
 }
 \value{
 An object of class \code{design_kin1}: a list with the elements
@@ -25,7 +29,8 @@ An object of class \code{design_kin1}: a list with the elements
 on any path), \code{tested} (names of the test statistics) and
 \code{structure} (the recognized structure used for the correlation
 conditions of \code{\link{type1_2in1}}: \code{"cutpoints"},
-\code{"sequential"}, \code{"rectangle"} or \code{"general"}).
+\code{"sequential"}, \code{"rectangle"} or \code{"general"}) and
+\code{graph} (\code{NULL} without a graph).
 }
 \description{
 Specifies a design at the level of the standardized test statistics: the
@@ -33,10 +38,12 @@ trial takes one of several paths according to decision statistics, and
 on each path one or more test statistics are compared with boundaries.
 This covers the extensions of the 2-in-1 design with several cutpoints
 or decisions (K-in-1 designs), group sequential analyses after the
-decision, several decision endpoints and several hypotheses with fixed
+decision, several decision endpoints, several hypotheses with fixed
 (Bonferroni) boundaries (Chen et al., 2020; Fan et al., 2020; Zhang et
-al., 2024). The design is evaluated by \code{\link{oc_2in1}} and
-\code{\link{type1_2in1}} and analysed by \code{\link{analyze_2in1}}.
+al., 2024) and several hypotheses tested by a graph, for example several
+endpoints or treatment arms (Jin and Zhang, 2021, 2022). The design is
+evaluated by \code{\link{oc_2in1}} and \code{\link{type1_2in1}} and
+analysed by \code{\link{analyze_2in1}}.
 }
 \details{
 All statistics are jointly normal with unit variances, means \code{mean}
@@ -46,6 +53,18 @@ Correlations of statistics that are never used together in a path may be
 probabilities, computed by deterministic algorithms of the mvtnorm
 package (see \code{\link{oc_2in1}}). The regions of the paths must not
 overlap; where no region applies, the trial stops without a test.
+
+With \code{graph} (see \code{\link{graph_2in1}}), the hypotheses are
+tested on the path taken by the sequentially rejective procedure of the
+graph (Bretz et al., 2009), applied to the one-sided p-values
+\code{1 - pnorm(T)} of the test statistics of the path (one statistic
+per hypothesis; a hypothesis not tested on the path has the p-value 1),
+as in Jin and Zhang (2021, 2022). The boundaries of the paths are then
+given as \code{NA} and are replaced by those of the first step of the
+graph, \code{qnorm(1 - w_j * alpha)} with the initial weight \code{w_j}
+of the hypothesis of each statistic (\code{Inf} for a weight of 0): at
+least one hypothesis is rejected exactly when a statistic exceeds this
+boundary, and later steps can only reject more.
 }
 \examples{
 # Zhang et al. (2024): group sequential Phase 3 with two analyses
@@ -61,8 +80,27 @@ d <- design_kin1(corr = R, paths = list(
                      tests = c(Z1 = b[1], Z2 = b[2]), n = 400)))
 d
 
+# Jin and Zhang (2021), scenario 1: PFS and OS tested with Y1 and Y2 in
+# Phase 2 or with Z1 and Z2 after expansion, by graph G1
+s <- c("X", "Y1", "Y2", "Z1", "Z2")
+R <- matrix(c(1, 0.8, 0.2, 0.6, 0.1,
+              0.8, 1, 0.3, 0.2, 0.1,
+              0.2, 0.3, 1, 0.1, 0.2,
+              0.6, 0.2, 0.1, 1, 0.3,
+              0.1, 0.1, 0.2, 0.3, 1), 5, dimnames = list(s, s))
+g <- graph_2in1(weights = c(PFS = 0.5, OS = 0.5),
+                transitions = rbind(c(0, 1), c(1, 0)))
+design_kin1(corr = R, graph = g,
+            paths = paths_select(c(PFS = "X", OS = "X"), cutpoint = 1.5,
+                                 phase2 = c("Y1", "Y2"),
+                                 phase3 = c("Z1", "Z2")))
+
 }
 \references{
+Bretz F, Maurer W, Brannath W, Posch M (2009). A graphical approach to
+sequentially rejective multiple test procedures. Statistics in Medicine,
+28(4), 586-604. \doi{10.1002/sim.3495}
+
 Chen C, Li W, Deng Q (2020). Extensions of the 2-in-1 adaptive design.
 Contemporary Clinical Trials, 95, 106053.
 \doi{10.1016/j.cct.2020.106053}
@@ -70,6 +108,15 @@ Contemporary Clinical Trials, 95, 106053.
 Fan L, Zhao J, Li W (2020). The extension of 2-in-1 adaptive phase 2/3
 designs and its application in oncology clinical trials. Contemporary
 Clinical Trials, 98, 106148. \doi{10.1016/j.cct.2020.106148}
+
+Jin M, Zhang P (2021). An adaptive seamless phase 2-3 design with
+multiple endpoints. Statistical Methods in Medical Research, 30(4),
+1143-1151. \doi{10.1177/0962280220986935}
+
+Jin M, Zhang P (2022). A seamless adaptive 2-in-1 design expanding a
+phase 2 trial for treatment or dose selection into a phase 3 trial.
+Statistics in Biopharmaceutical Research, 14(3), 334-341.
+\doi{10.1080/19466315.2021.1914717}
 
 Zhang X, Jia H, Xing L, Chen C (2024). Application of group sequential
 methods to the 2-in-1 design and its extensions for interim monitoring.

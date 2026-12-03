@@ -8,6 +8,17 @@
 #       different paths are disjoint, so each path is simulated separately
 #       and the standard errors of sums add over the paths. Verdict PASS
 #       when the difference is within 4 Monte Carlo standard errors.
+#       With a graph, the hypotheses are rejected in this simulation by the
+#       closed test written from its definition (the weights of every set
+#       of hypotheses by the update of Bretz et al. (2009, Algorithm 1); a
+#       set is rejected when one of its p-values is at most its weight times
+#       alpha, and a hypothesis when every set containing it is rejected),
+#       and the rejection probabilities of single hypotheses are compared
+#       with oc_2in1(method = "simulation") (the package's sequentially
+#       rejective procedure; standard error of the difference of the two
+#       simulations). Scenarios: Jin and Zhang (2021) with graphs G1 and
+#       G2, Jin and Zhang (2022) with two arms and three arms with Holm's
+#       procedure (correlations of a shared control group assumed).
 #
 # Properties checked to 1e-8 unless stated:
 #   - a design_kin1() design written from a design_2in1() design gives the
@@ -69,7 +80,8 @@ corr_pairs <- function(stats, pairs) {
 # hypothesis is rejected when one of its statistics exceeds its boundary.
 # 'region' is a list of c(lower, upper), 'tests' a named vector of
 # boundaries and 'hyp' the hypothesis of each test statistic.
-sim_path <- function(corr, mean, region, complement, tests, hyp, nsim) {
+sim_path <- function(corr, mean, region, complement, tests, hyp, nsim,
+                     graph = NULL) {
   st <- c(names(region), names(tests))
   r <- corr[st, st, drop = FALSE]
   z <- matrix(stats::rnorm(nsim * length(st)), nsim) %*% chol(r)
@@ -80,6 +92,16 @@ sim_path <- function(corr, mean, region, complement, tests, hyp, nsim) {
     inside <- inside & z[, v] >= region[[v]][1] & z[, v] < region[[v]][2]
   }
   taken <- if (complement) !inside else inside
+  if (!is.null(graph)) {
+    hs <- names(graph$weights)
+    p <- matrix(1, nsim, length(hs), dimnames = list(NULL, hs))
+    p[, hyp] <- stats::pnorm(z[, names(tests), drop = FALSE],
+                             lower.tail = FALSE)
+    rej <- graph_closed(graph, p)
+    out <- c(prob = mean(taken), reject = mean(taken & rowSums(rej) > 0))
+    for (h in unique(hyp)) out[[h]] <- mean(taken & rej[, h])
+    return(out)
+  }
   above <- sweep(z[, names(tests), drop = FALSE], 2, tests, ">")
   out <- c(prob = mean(taken),
            reject = mean(taken & rowSums(above) > 0))
@@ -89,13 +111,52 @@ sim_path <- function(corr, mean, region, complement, tests, hyp, nsim) {
   out
 }
 
+# Closed test of a graph for a matrix of p-values (one column per
+# hypothesis): returns a logical matrix of rejections.
+graph_closed <- function(graph, p) {
+  w0 <- unname(graph$weights)
+  g0 <- unname(graph$transitions)
+  m <- length(w0)
+  masks <- 1:(2^m - 1)
+  member <- sapply(masks, function(mask) bitwAnd(mask, 2^(0:(m - 1))) > 0)
+  set_rej <- sapply(masks, function(k) {
+    keep <- member[, k]
+    w <- w0
+    g <- g0
+    act <- rep(TRUE, m)
+    for (j in which(!keep)) {
+      act[j] <- FALSE
+      gn <- matrix(0, m, m)
+      for (a in which(act)) {
+        w[a] <- w[a] + w[j] * g[j, a]
+        for (b in which(act)) {
+          den <- 1 - g[a, j] * g[j, a]
+          if (a != b && den > 0) {
+            gn[a, b] <- (g[a, b] + g[a, j] * g[j, b]) / den
+          }
+        }
+      }
+      w[j] <- 0
+      g <- gn
+    }
+    hit <- rep(FALSE, nrow(p))
+    for (i in which(keep & w > 0)) hit <- hit | p[, i] <= w[i] * graph$alpha
+    hit
+  })
+  rej <- sapply(seq_len(m), function(j) {
+    rowSums(!set_rej[, member[j, ], drop = FALSE]) == 0
+  })
+  colnames(rej) <- names(graph$weights)
+  rej
+}
+
 # Compare oc_2in1() with the simulation for a design and means 'mu'
-check_design <- function(scenario, corr, paths, mu) {
-  des <- design_kin1(corr, paths, mean = mu)
+check_design <- function(scenario, corr, paths, mu, graph = NULL) {
+  des <- design_kin1(corr, paths, mean = mu, graph = graph)
   oc <- oc_2in1(des)
   sims <- lapply(des$paths, function(p) {
     sim_path(des$corr, des$mean, p$region, p$complement, p$tests,
-             unname(p$hypothesis), NSIM)
+             unname(p$hypothesis), NSIM, graph)
   })
   for (k in seq_along(sims)) {
     nm <- names(des$paths)[k]
@@ -111,12 +172,21 @@ check_design <- function(scenario, corr, paths, mu) {
   }, numeric(1))) / NSIM)
   add_sim(scenario, "power", oc$power, pw, se)
   if (nrow(oc$hypotheses) > 1L) {
+    if (!is.null(graph)) {
+      oc <- oc_2in1(des, method = "simulation", nsim = NSIM,
+                    seed = SEED + 1)
+    }
     for (h in oc$hypotheses$hypothesis) {
       v <- vapply(sims, function(s) if (h %in% names(s)) s[[h]] else 0,
                   numeric(1))
+      se <- sqrt(sum(v * (1 - v)) / NSIM)
+      if (!is.null(graph)) {
+        se <- sqrt(se^2 + oc$mc_se$hypotheses$reject[
+          oc$hypotheses$hypothesis == h]^2)
+      }
       add_sim(scenario, sprintf("reject %s", h),
               oc$hypotheses$reject[oc$hypotheses$hypothesis == h], sum(v),
-              sqrt(sum(v * (1 - v)) / NSIM))
+              se)
     }
   }
   invisible(des)
@@ -211,6 +281,42 @@ check_design("group sequential", r_gs,
                             tests = c(Z1 = bz[1], Z2 = bz[2], Z3 = bz[3]))),
              0.15 * sqrt(c(X = 100, Y1 = 150, Y2 = 200, Z1 = 200, Z2 = 300,
                            Z3 = 400) / 4))
+# Graphs G1 and G2 for two endpoints (Jin and Zhang, 2021, scenario 1 with
+# corr(X, Z) = (0.6, 0.1)) under an alternative
+g1 <- graph_2in1(c(H1 = 0.5, H2 = 0.5), rbind(c(0, 1), c(1, 0)))
+g2 <- graph_2in1(c(H1 = 1, H2 = 0), rbind(c(0, 1), c(1, 0)))
+r_j21 <- corr_pairs(c("X", "Y1", "Y2", "Z1", "Z2"),
+                    c(Y1.Y2 = 0.3, Z1.Z2 = 0.3, Y1.Z1 = 0.2, Y2.Z2 = 0.2,
+                      Y1.Z2 = 0.1, Y2.Z1 = 0.1, X.Y1 = 0.8, X.Y2 = 0.2,
+                      X.Z1 = 0.6, X.Z2 = 0.1))
+p_j21 <- paths_select(c(H1 = "X", H2 = "X"), cutpoint = 1.5,
+                      phase2 = c("Y1", "Y2"), phase3 = c("Z1", "Z2"))
+mu_j21 <- c(X = 1, Y1 = 2, Y2 = 1.5, Z1 = 3, Z2 = 2.5)
+check_design("Jin and Zhang (2021), G1", r_j21, p_j21, mu_j21, g1)
+check_design("Jin and Zhang (2021), G2", r_j21, p_j21, mu_j21, g2)
+# Two and three arms with a shared control group: correlations within an
+# arm b and half of them between arms (assumed)
+b_arm <- matrix(c(1, 0.5, 0.3, 0.5, 1, sqrt(120 / 358), 0.3,
+                  sqrt(120 / 358), 1), 3)
+arms_corr <- function(k) {
+  r <- kronecker(matrix(0.5, k, k) + diag(0.5, k), b_arm)
+  s <- paste0(c("X", "Y", "Z"), rep(seq_len(k), each = 3))
+  dimnames(r) <- list(s, s)
+  r
+}
+p_j22 <- paths_select(c(H1 = "X1", H2 = "X2"), cutpoint = c(1, 0.5),
+                      phase2 = c("Y1", "Y2"), phase3 = c("Z1", "Z2"))
+check_design("Jin and Zhang (2022), G1, alternative", arms_corr(2), p_j22,
+             c(X1 = 1.2, Y1 = 1.8, Z1 = 3, X2 = 0.4, Y2 = 0.6, Z2 = 1), g1)
+check_design("Jin and Zhang (2022), G1, null", arms_corr(2), p_j22, 0, g1)
+check_design("three arms, Holm", arms_corr(3),
+             paths_select(c(H1 = "X1", H2 = "X2", H3 = "X3"),
+                          cutpoint = c(1, 0.5, 0),
+                          phase2 = c("Y1", "Y2", "Y3"),
+                          phase3 = c("Z1", "Z2", "Z3")),
+             c(X1 = 1.2, Y1 = 1.8, Z1 = 3, X2 = 0.8, Y2 = 1.2, Z2 = 2,
+               X3 = 0.2, Y3 = 0.3, Z3 = 0.5),
+             graph_2in1(rep(1 / 3, 3), (1 - diag(3)) / 2))
 
 # Property: v0.1 designs written with design_kin1() -----------------------
 v01 <- list(

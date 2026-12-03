@@ -54,6 +54,18 @@
 #' level for some cutpoints (Fan et al., 2020, Section 3.2; Chen et al.,
 #' 2020, Appendix A.2).
 #'
+#' For a design with a graph (argument \code{graph} of
+#' \code{\link{design_kin1}}), the type I error rate under the global null
+#' hypothesis is computed with the boundaries of the first step of the
+#' graph, and the only condition is \code{graph_hypotheses}: each
+#' hypothesis is tested either by one statistic on all paths, or by a
+#' statistic Y on paths with a decision statistic X below a cutpoint and by
+#' a statistic Z on paths with X at or above it, with
+#' \code{corr(X, Y) >= corr(X, Z)}. Its p-value is then valid for any means
+#' of the decision statistics (Chen et al., 2018), and the familywise error
+#' rate is strongly controlled at \code{alpha * sum(weights)} of the graph
+#' (Jin and Zhang, 2021, Section 3.2; 2022, Section 3.4).
+#'
 #' @param design An object created by \code{\link{design_2in1}} or
 #'   \code{\link{design_kin1}}.
 #' @param shift Numeric vector of standardized cutpoints (cutpoint minus the
@@ -130,6 +142,15 @@
 #' Fan L, Zhao J, Li W (2020). The extension of 2-in-1 adaptive phase 2/3
 #' designs and its application in oncology clinical trials. Contemporary
 #' Clinical Trials, 98, 106148. \doi{10.1016/j.cct.2020.106148}
+#'
+#' Jin M, Zhang P (2021). An adaptive seamless phase 2-3 design with
+#' multiple endpoints. Statistical Methods in Medical Research, 30(4),
+#' 1143-1151. \doi{10.1177/0962280220986935}
+#'
+#' Jin M, Zhang P (2022). A seamless adaptive 2-in-1 design expanding a
+#' phase 2 trial for treatment or dose selection into a phase 3 trial.
+#' Statistics in Biopharmaceutical Research, 14(3), 334-341.
+#' \doi{10.1080/19466315.2021.1914717}
 #'
 #' Zhang X, Jia H, Xing L, Chen C (2024). Application of group sequential
 #' methods to the 2-in-1 design and its extensions for interim monitoring.

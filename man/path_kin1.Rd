@@ -23,7 +23,10 @@ rectangle given by \code{region}. The default is \code{FALSE}.}
 \item{tests}{Named numeric vector of boundaries (z scale) of the test
 statistics of the path, for example \code{c(Z1 = 2.96, Z2 = 1.97)}. A
 boundary of \code{Inf} (from \code{\link{bound_2in1}} when no alpha is
-spent at an analysis) never rejects.}
+spent at an analysis) never rejects. In a design with a graph (argument
+\code{graph} of \code{\link{design_kin1}}), the boundaries are set by
+the graph and are given as \code{NA}, for example
+\code{c(Z1 = NA, Z2 = NA)}.}
 
 \item{hypothesis}{Character vector giving the hypothesis tested by each
 statistic of \code{tests} (named like \code{tests}, or in the same
@@ -57,6 +60,10 @@ of several hypotheses with fixed boundaries a weighted Bonferroni test.
 # Phase 3 path with two analyses of Z after X >= 0.5
 path_kin1(region = list(X = c(0.5, Inf)),
           tests = c(Z1 = 2.96, Z2 = 1.97), n = 400)
+
+# Phase 3 path testing two endpoints with boundaries set by a graph
+path_kin1(region = list(X = c(0.5, Inf)), tests = c(Z1 = NA, Z2 = NA),
+          hypothesis = c("PFS", "OS"))
 
 }
 \references{

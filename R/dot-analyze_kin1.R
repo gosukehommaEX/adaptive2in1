@@ -4,7 +4,7 @@
 #' Internal helper for \code{analyze_2in1()} with a design created by
 #' \code{design_kin1()}: finds the path whose region contains the observed
 #' decision statistics and compares the observed test statistics with their
-#' boundaries.
+#' boundaries, or tests the hypotheses by the graph of the design.
 #'
 #' @param design An object of class \code{design_kin1}.
 #' @param z_x Numeric vector of observed decision statistics, named by
@@ -16,7 +16,7 @@
 #' @return An object of class \code{analysis_kin1}; see
 #'   \code{analyze_2in1()}.
 #'
-#' @importFrom stats setNames
+#' @importFrom stats pnorm qnorm setNames
 #' @keywords internal
 #' @noRd
 .analyze_kin1 <- function(design, z_x, z_final = NULL) {
@@ -42,7 +42,8 @@
            "cannot be used.", call. = FALSE)
     }
     return(structure(list(path = NA_character_, z_x = z_x, tests = NULL,
-                          reject = NA, rejected = character(0)),
+                          reject = NA, rejected = character(0),
+                          graph = design$graph),
                      class = "analysis_kin1"))
   }
   p <- design$paths[[k[1]]]
@@ -60,15 +61,31 @@
     }
     z[names(z_final)] <- z_final
   }
+  bnd <- p$tests
+  rej <- unname(z > p$tests)
+  g <- design$graph
+  if (!is.null(g) && !is.null(z_final)) {
+    if (anyNA(z)) {
+      stop(sprintf(paste0("In a design with a graph, 'z_final' must give ",
+                          "all test statistics of path \"%s\" (%s)."), path,
+                   paste(names(p$tests), collapse = ", ")), call. = FALSE)
+    }
+    pv <- setNames(rep(1, length(g$weights)), names(g$weights))
+    pv[p$hypothesis] <- pnorm(z, lower.tail = FALSE)
+    gr <- .graph_reject(.graph_weights(g),
+                        matrix(pv, 1L, dimnames = list(NULL, names(pv))),
+                        g$alpha)
+    rej <- unname(gr$rejected[1L, p$hypothesis])
+    bnd[] <- qnorm(gr$level[1L, p$hypothesis], lower.tail = FALSE)
+  }
   tests <- data.frame(statistic = names(p$tests),
                       hypothesis = unname(p$hypothesis),
-                      boundary = unname(p$tests), z = unname(z),
-                      reject = unname(z > p$tests),
-                      stringsAsFactors = FALSE)
+                      boundary = unname(bnd), z = unname(z),
+                      reject = rej, stringsAsFactors = FALSE)
   rejected <- unique(tests$hypothesis[tests$reject %in% TRUE])
   reject <- if (length(rejected) > 0L) TRUE else
     if (anyNA(tests$z)) NA else FALSE
   structure(list(path = path, z_x = z_x, tests = tests, reject = reject,
-                 rejected = rejected),
+                 rejected = rejected, graph = g),
             class = "analysis_kin1")
 }

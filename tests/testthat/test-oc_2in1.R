@@ -288,6 +288,98 @@ test_that("invalid inputs for a general design are rejected", {
     path_kin1(list(X = c(1.5, Inf)), tests = c(Z = 2))))
   expect_error(oc_2in1(des, theta = c(W = 1)), "'theta'")
   expect_error(oc_2in1(des, theta = c(X = NA)), "'theta'")
-  expect_error(oc_2in1(des, method = "simulation"), "only method")
+  expect_error(oc_2in1(des, method = "exact"),
+               "\"normal\" or \"simulation\"")
+  expect_error(oc_2in1(des, method = "simulation", nsim = 0), "'nsim'")
+  expect_error(oc_2in1(des, method = "simulation", nsim = 1.5), "'nsim'")
   expect_error(oc_2in1(1), "design_kin1")
+})
+
+test_that("simulation of a general design agrees with the normal method", {
+  des <- fan_case_study()
+  oc <- oc_2in1(des)
+  expect_null(oc$mc_se)
+  sim <- oc_2in1(des, method = "simulation", nsim = 1e5, seed = 2)
+  expect_identical(sim$method, "simulation")
+  expect_lt(max(z_mc(sim$paths$prob, sim$mc_se$paths$prob, oc$paths$prob)),
+            5)
+  expect_lt(max(z_mc(sim$paths$reject, sim$mc_se$paths$reject,
+                     oc$paths$reject)), 5)
+  expect_lt(max(z_mc(sim$hypotheses$reject, sim$mc_se$hypotheses$reject,
+                     oc$hypotheses$reject)), 5)
+  expect_lt(z_mc(sim$power, sim$mc_se$power, oc$power), 5)
+  expect_equal(sim$prob_no_path, 0)
+  expect_identical(oc_2in1(des, method = "simulation", nsim = 100,
+                           seed = 3)$paths,
+                   oc_2in1(des, method = "simulation", nsim = 100,
+                           seed = 3)$paths)
+  # A region that leaves no path: estimated probability, no expected size
+  r <- corr_pairs(c("X", "Z"), c(X.Z = 0.3))
+  one <- design_kin1(r, path_kin1(list(X = c(1.5, Inf)),
+                                  tests = c(Z = qnorm(0.975)), n = 600),
+                     mean = c(X = 1.2))
+  sim1 <- oc_2in1(one, method = "simulation", nsim = 1e4, seed = 4)
+  expect_equal(sim1$prob_no_path, 1 - sim1$paths$prob, tolerance = 1e-12)
+  expect_true(is.na(sim1$expected_n))
+})
+
+# Designs with a graph. Expected values were computed independently in
+# Python: rectangle probabilities with one decision statistic by quadrature
+# over it of the conditional bivariate normal distribution (Owen's T
+# function), with two decision statistics by scipy (Genz quasi-Monte Carlo,
+# absolute error about 1e-9, compared within 1e-7), and the rejection
+# events of graphs G1 and G2 written out by hand. The rejection
+# probabilities of single hypotheses are simulated and compared within 5
+# Monte Carlo standard errors.
+test_that("a design with a graph matches Jin and Zhang (2021)", {
+  oc <- oc_2in1(jin21_design())
+  expect_identical(oc$paths$path, c("expand_none", "expand_H1_H2"))
+  expect_equal(oc$paths$prob, c(0.9331927987311419, 0.06680720126885809),
+               tolerance = 1e-12)
+  expect_equal(oc$paths$reject, c(0.012730491569670876, 0.007517050462540781),
+               tolerance = 1e-12)
+  expect_identical(oc$hypotheses$hypothesis, c("H1", "H2"))
+  expect_true(all(is.na(oc$hypotheses$reject)))
+  alt <- c(X = 1, Y1 = 2, Y2 = 1.5, Z1 = 3, Z2 = 2.5)
+  ref <- list(
+    G1 = list(any = c(0.241001721735161, 0.30016596392933537),
+              hyp = c(0.1707111497758949 + 0.2978707873561872,
+                      0.15276537709646126 + 0.228032097511899)),
+    G2 = list(any = c(0.23507191467483526, 0.30210311024697617),
+              hyp = c(0.23507191467483526 + 0.30210311024697617,
+                      0.09088550308155703 + 0.22660079861600357)))
+  for (g in c("G1", "G2")) {
+    des <- jin21_design(if (g == "G1") graph_g1() else graph_g2(),
+                        mean = alt)
+    expect_equal(oc_2in1(des)$paths$reject, ref[[g]]$any, tolerance = 1e-12)
+    sim <- oc_2in1(des, method = "simulation", nsim = 1e5, seed = 1)
+    expect_lt(max(z_mc(sim$hypotheses$reject, sim$mc_se$hypotheses$reject,
+                       ref[[g]]$hyp)), 5)
+    expect_lt(max(z_mc(sim$paths$reject, sim$mc_se$paths$reject,
+                       ref[[g]]$any)), 5)
+  }
+})
+
+test_that("a design with two arms matches Jin and Zhang (2022)", {
+  oc <- oc_2in1(jin22_design())
+  expect_identical(oc$paths$path, c("expand_none", "expand_H1", "expand_H2",
+                                    "expand_H1_H2"))
+  expect_equal(oc$paths$prob, c(0.6302839275525729, 0.061178533721440276,
+                                0.21106081851597008, 0.0974767202100168),
+               tolerance = 1e-12)
+  expect_lt(max(abs(oc$paths$reject -
+                      c(0.004709725658707753, 0.0020697467503299066,
+                        0.006420832729492981, 0.00550022945462085))), 1e-7)
+  alt <- c(X1 = 1.2, Y1 = 1.8, Z1 = 3, X2 = 0.4, Y2 = 0.6, Z2 = 1)
+  des <- jin22_design(mean = alt)
+  expect_lt(max(abs(oc_2in1(des)$paths$reject -
+                      c(0.048085396806992475, 0.1914867724416048,
+                        0.03156116153015878, 0.29567508341766263))), 1e-7)
+  sim <- oc_2in1(des, method = "simulation", nsim = 1e5, seed = 1)
+  hyp <- c(0.04707766661720446 + 0.19138198323125427 + 0.02254311565724371 +
+             0.2950884756697268,
+           0.005632508190839183 + 0.00766537565649171 + 0.01774991991428223 +
+             0.08248671238633073)
+  expect_lt(max(z_mc(sim$hypotheses$reject, sim$mc_se$hypotheses$reject,
+                     hyp)), 5)
 })

@@ -285,3 +285,72 @@ test_that("invalid inputs for a general design are rejected", {
   expect_error(type1_2in1(des, shift = data.frame(Y = 1)), "'shift'")
   expect_error(type1_2in1(des, shift = c(0, NA)), "'shift'")
 })
+
+# Designs with a graph; expected values from Python as in test-oc_2in1.R.
+test_that("the type I error rate with a graph matches Jin and Zhang (2021)", {
+  t1 <- type1_2in1(jin21_design())
+  expect_equal(t1$type1, 0.012730491569670876 + 0.007517050462540781,
+               tolerance = 1e-12)
+  expect_equal(t1$max_type1, 0.024208653915233434, tolerance = 1e-12)
+  expect_equal(unname(t1$mean_at_max), -5)
+  expect_identical(t1$condition$condition, "graph_hypotheses")
+  expect_true(t1$condition$holds)
+  expect_equal(t1$condition$bound, 0.025)
+  expect_lte(t1$max_type1, t1$condition$bound)
+  # corr(X, Z1) above corr(X, Y1) = 0.8
+  t2 <- type1_2in1(jin21_design(rxz1 = 0.85), shift = 0)
+  expect_false(t2$condition$holds)
+})
+
+test_that("the type I error rate with two arms matches Jin and Zhang (2022)", {
+  t1 <- type1_2in1(jin22_design(), shift = data.frame(X1 = 0, X2 = 0))
+  expect_lt(abs(t1$type1 - (0.004709725658707753 + 0.0020697467503299066 +
+                              0.006420832729492981 + 0.00550022945462085)),
+            1e-7)
+  expect_true(t1$condition$holds)
+  expect_equal(t1$condition$bound, 0.025)
+})
+
+test_that("the condition with a graph covers its shapes only", {
+  r <- corr_pairs(c("X", "Y", "W", "Z"),
+                  c(X.Y = 0.6, X.W = 0.5, X.Z = 0.4, Y.W = 0.3, W.Z = 0.3))
+  one <- graph_2in1(c(H = 1), matrix(0, 1, 1))
+  # Three statistics for one hypothesis: not available
+  des <- design_kin1(r, list(
+    path_kin1(list(X = c(-Inf, 0)), tests = c(Y = NA), hypothesis = "H"),
+    path_kin1(list(X = c(0, 1)), tests = c(W = NA), hypothesis = "H"),
+    path_kin1(list(X = c(1, Inf)), tests = c(Z = NA), hypothesis = "H")),
+    graph = one)
+  expect_identical(nrow(type1_2in1(des, shift = 0)$condition), 0L)
+  # One statistic on all paths for H2, two separated by X for H1
+  des <- design_kin1(r, list(
+    path_kin1(list(X = c(-Inf, 0)), tests = c(Y = NA, W = NA),
+              hypothesis = c("H1", "H2")),
+    path_kin1(list(X = c(0.5, Inf)), tests = c(Z = NA, W = NA),
+              hypothesis = c("H1", "H2"))), graph = graph_g1())
+  expect_true(type1_2in1(des, shift = 0)$condition$holds)
+  # Overlapping intervals of the two statistics: not available
+  des <- design_kin1(r, list(
+    path_kin1(list(X = c(-Inf, 0)), tests = c(Z = NA), hypothesis = "H"),
+    path_kin1(list(X = c(0, 1)), tests = c(Y = NA), hypothesis = "H"),
+    path_kin1(list(X = c(1, Inf)), tests = c(Z = NA), hypothesis = "H")),
+    graph = one)
+  expect_identical(nrow(type1_2in1(des, shift = 0)$condition), 0L)
+  # The complement of a one-sided interval is the opposite interval
+  des <- design_kin1(r, list(
+    path_kin1(list(X = c(1, Inf)), complement = TRUE, tests = c(Y = NA),
+              hypothesis = "H"),
+    path_kin1(list(X = c(1, Inf)), tests = c(Z = NA), hypothesis = "H")),
+    graph = one)
+  expect_true(type1_2in1(des, shift = 0)$condition$holds)
+  # The complement of a rectangle: not available
+  r2 <- corr_pairs(c("X1", "X2", "Y", "Z"),
+                   c(X1.X2 = 0.4, X1.Y = 0.6, X2.Y = 0.5, X1.Z = 0.3,
+                     X2.Z = 0.25))
+  reg <- list(X1 = c(0.3, Inf), X2 = c(0.1, Inf))
+  des <- design_kin1(r2, list(
+    path_kin1(reg, complement = TRUE, tests = c(Y = NA), hypothesis = "H"),
+    path_kin1(reg, tests = c(Z = NA), hypothesis = "H")), graph = one)
+  expect_identical(nrow(type1_2in1(des, shift = data.frame(X1 = 0))$condition),
+                   0L)
+})

@@ -8,7 +8,15 @@
 #   Research (Application of group sequential methods to the 2-in-1 design
 #   and its extensions for interim monitoring,
 #   doi:10.1080/19466315.2023.2197402): Figure 2 (two analyses of Z after
-#   expansion, conditions (2.6) and (2.14)).
+#   expansion, conditions (2.6) and (2.14));
+#   Jin and Zhang (2021), Statistical Methods in Medical Research (An
+#   adaptive seamless phase 2-3 design with multiple endpoints,
+#   doi:10.1177/0962280220986935): Figures 3 and 4 (two endpoints tested by
+#   graphs G1 and G2);
+#   Jin and Zhang (2022), Statistics in Biopharmaceutical Research (A
+#   seamless adaptive 2-in-1 design expanding a phase 2 trial for treatment
+#   or dose selection into a phase 3 trial,
+#   doi:10.1080/19466315.2021.1914717): Figure 3 (two arms, graph G1).
 #
 # A statement of an article (type I error rate at most alpha, decreasing in
 # K, increasing in a correlation, inflation above alpha) is PASS when it
@@ -19,6 +27,15 @@
 # grid of step 0.001 at which the package reports the condition (PASS
 # within the step). At rho = 0 in Figure A.2 the statistics are independent
 # and the type I error rate has a closed form, compared to 1e-10.
+#
+# Findings reported as INFO: with graph G1, the type I error rate of Jin
+# and Zhang (2021) tends to the Bonferroni level of two statistics with
+# correlation 0.3 (0.02421) for very small or large cutpoints, not to 0.025
+# as the text says (it does with G2). The figure of Jin and Zhang (2022)
+# shows the sum (7) over the arms, an upper bound of the familywise error
+# rate; the familywise error rate of the design itself is also checked
+# under an assumption on the correlations between the arms (shared
+# control).
 #
 # Findings reported as INFO: the green line of the left panel of Figure 2
 # of Zhang et al. (2024) lies at about 0.656, whereas condition (2.6) holds
@@ -343,6 +360,177 @@ for (delta1 in c(1, 0.6)) {
   add_info(src, sprintf("delta1 = %s, cells with (2.14) but not (2.6)",
                         delta1), NA_real_, sum(only214))
 }
+
+# Jin and Zhang (2021), Figures 3 and 4: two endpoints, graphs G1 and G2 ---
+# The familywise error rate (8) at cutpoint c with E(X) = 0 is that of the
+# design with cutpoint 0 at E(X) = -c. Minima over the grid of the figures
+# (c from -3.5 to 3.5 by 0.1) are compared with an independent Python
+# computation (quadrature over X of the bivariate normal distribution from
+# Owen's T function), printed to 17 digits.
+src <- "Jin and Zhang (2021), Figures 3 and 4"
+g1 <- graph_2in1(c(H1 = 0.5, H2 = 0.5), rbind(c(0, 1), c(1, 0)))
+g2 <- graph_2in1(c(H1 = 1, H2 = 0), rbind(c(0, 1), c(1, 0)))
+jin21 <- function(rxy, rxz, graph) {
+  r <- corr_pairs(c("X", "Y1", "Y2", "Z1", "Z2"),
+                  c(Y1.Y2 = 0.3, Z1.Z2 = 0.3, Y1.Z1 = 0.2, Y2.Z2 = 0.2,
+                    Y1.Z2 = 0.1, Y2.Z1 = 0.1, X.Y1 = rxy[1], X.Y2 = rxy[2],
+                    X.Z1 = rxz[1], X.Z2 = rxz[2]))
+  design_kin1(r, paths_select(c(H1 = "X", H2 = "X"), cutpoint = 0,
+                              phase2 = c("Y1", "Y2"),
+                              phase3 = c("Z1", "Z2")), graph = graph)
+}
+rxz_a <- list(c(0.5, 0.05), c(0.6, 0.1), c(0.7, 0.15))
+rxz_b <- list(c(0.3, 0.2), c(0.4, 0.3), c(0.5, 0.4))
+scen21 <- list("1" = list(rxy = c(0.8, 0.2), rxz = rxz_a, graph = g1),
+               "2" = list(rxy = c(0.6, 0.5), rxz = rxz_b, graph = g1),
+               "3" = list(rxy = c(0.8, 0.2), rxz = rxz_a, graph = g2),
+               "4" = list(rxy = c(0.6, 0.5), rxz = rxz_b, graph = g2))
+py21 <- list("1" = c(0.018560003099055852, 0.020247542032211643,
+                     0.02210606276190629),
+             "2" = c(0.016264099073618865, 0.018712057450944675,
+                     0.021349945194829523),
+             "3" = c(0.015837106246068558, 0.01846799097442145,
+                     0.02147327191109437),
+             "4" = c(0.017244959500335444, 0.01963764815588645,
+                     0.022211418622034157))
+read21 <- list("1" = c(0.0185, 0.0205, 0.022), "2" = c(0.0165, 0.019, 0.0212),
+               "3" = c(0.0157, 0.0183, 0.0215),
+               "4" = c(0.0172, 0.0197, 0.0222))
+# P(U > q or V > q) for standard normal U, V with correlation 0.3,
+# q = qnorm(1 - alpha / 2), by one-dimensional integration
+q1 <- stats::qnorm(1 - 0.025 / 2)
+bonf <- 1 - stats::integrate(function(u) {
+  stats::dnorm(u) * stats::pnorm((q1 - 0.3 * u) / sqrt(1 - 0.3^2))
+}, -Inf, q1, rel.tol = 1e-13)$value
+c21 <- round(seq(-3.5, 3.5, by = 0.1), 10)
+n_holds <- 0
+for (sc in names(scen21)) {
+  x <- scen21[[sc]]
+  gname <- if (identical(x$graph, g1)) "G1" else "G2"
+  curves <- sapply(x$rxz, function(rz) {
+    t1 <- type1_2in1(jin21(x$rxy, rz, x$graph), shift = -c21)
+    n_holds <<- n_holds + holds(t1, "graph_hypotheses")
+    t1$curve$type1
+  })
+  add_le(src, sprintf("scenario %s (%s), max over c", sc, gname), 0.025,
+         max(curves))
+  for (k in seq_along(x$rxz)) {
+    lab <- sprintf("scenario %s (%s), rho_XZ = (%s)", sc, gname,
+                   paste(x$rxz[[k]], collapse = ", "))
+    add_eq(src, paste(lab, "minimum over c (Python)"), py21[[sc]][k],
+           min(curves[, k]), 1e-9)
+    add_info(src, paste(lab, "minimum over c (read)"), read21[[sc]][k],
+             min(curves[, k]))
+  }
+  # "The greater the difference between rho_XYi and rho_XZi, the smaller
+  # the type I error": pointwise in c
+  add_le(src, sprintf("scenario %s (%s), increasing in rho_XZ (max step)",
+                      sc, gname), 0,
+         max(curves[, 1] - curves[, 2], curves[, 2] - curves[, 3]))
+  ends <- type1_2in1(jin21(x$rxy, x$rxz[[2]], x$graph),
+                     shift = c(8, -8))$curve$type1
+  if (gname == "G2") {
+    add_eq(src, sprintf("scenario %s (G2), c = -8 and 8: alpha", sc), 0.025,
+           ends[which.max(abs(ends - 0.025))], 1e-9)
+  } else {
+    add_eq(src, sprintf(paste0("scenario %s (G1), c = -8 and 8: Bonferroni ",
+                               "level with correlation 0.3"), sc), bonf,
+           ends[which.max(abs(ends - bonf))], 1e-9)
+    add_info(src, sprintf(paste0("scenario %s (G1), largest value (the text ",
+                                 "says it reaches 0.025)"), sc), 0.025,
+             max(ends))
+  }
+}
+add_eq(src, "condition graph_hypotheses holds (of 12 designs)", 12, n_holds,
+       0)
+
+# Jin and Zhang (2022), Figure 3: two arms, sum (7) over the arms ---------
+# The figure shows the sum over the arms of P(Xi < ci, Yi > Q) +
+# P(Xi >= ci, Zi > Q) with Q = qnorm(1 - wi * alpha) (equation (7)), an
+# upper bound of the familywise error rate; each term is the type I error
+# rate of a 2-in-1 design at level wi * alpha, computed by the package.
+# Minima over the grid (c1, c2 from -3 to 3 by 0.1) are compared with an
+# independent Python computation (bivariate normal from Owen's T function).
+# Graph G2 (Figure S1, not available) is checked against the statement of
+# the text ("a similar trend").
+src <- "Jin and Zhang (2022), Figure 3"
+arm_curve <- function(rxy, rxz, w, cx) {
+  if (w == 0) return(rep(0, length(cx)))
+  b <- stats::qnorm(1 - w * 0.025)
+  d <- design_kin1(corr_pairs(c("X", "Y", "Z"), c(X.Y = rxy, X.Z = rxz)),
+                   list(path_kin1(list(X = c(-Inf, 0)), tests = c(Y = b)),
+                        path_kin1(list(X = c(0, Inf)), tests = c(Z = b))))
+  type1_2in1(d, shift = -cx)$curve$type1
+}
+c22 <- round(seq(-3, 3, by = 0.1), 10)
+py22 <- list(G1 = c(0.01685959047485608, 0.019404854783156678,
+                    0.022114091382687162, 0.011171217041443082,
+                    0.013401282672279802, 0.015866746500445617),
+             G2 = c(0.01761093052463314, 0.019935132655896748,
+                    0.022392305325421136, 0.012323679319329095,
+                    0.014419366418839896, 0.01669566413270207))
+part <- c("A", "B", "C", "D", "E", "F")
+for (gname in c("G1", "G2")) {
+  w <- if (gname == "G1") c(0.5, 0.5) else c(1, 0)
+  for (j in 1:2) {
+    rxy <- c(0.5, 0.7)[j]
+    surf <- lapply(1:3, function(k) {
+      rxz <- c(0.2, 0.3, 0.4)[k]
+      outer(arm_curve(rxy, rxz, w[1], c22), arm_curve(rxy, rxz, w[2], c22),
+            "+")
+    })
+    for (k in 1:3) {
+      i <- 3 * (j - 1) + k
+      lab <- sprintf("%s, rho_XY = %s, rho_XZ = %s", gname, rxy,
+                     c(0.2, 0.3, 0.4)[k])
+      if (gname == "G1") lab <- sprintf("part %s, %s", part[i], lab)
+      add_le(src, paste(lab, "max over (c1, c2)"), 0.025, max(surf[[k]]))
+      add_eq(src, paste(lab, "minimum over (c1, c2) (Python)"),
+             py22[[gname]][i], min(surf[[k]]), 1e-9)
+      lim <- sum(vapply(1:2, function(a) {
+        arm_curve(rxy, c(0.2, 0.3, 0.4)[k], w[a], c(-8, 8))
+      }, numeric(2))[1, ])
+      add_eq(src, paste(lab, "c1 = c2 = -8: alpha"), 0.025, lim, 1e-9)
+      add_info(src, paste(lab, "corner c1 = c2 = -3 (red in the figure)"),
+               0.025, surf[[k]][1, 1])
+    }
+    add_le(src, sprintf("%s, rho_XY = %s, increasing in rho_XZ (max step)",
+                        gname, rxy), 0,
+           max(surf[[1]] - surf[[2]], surf[[2]] - surf[[3]]))
+  }
+}
+# Familywise error rate of the design with graph G1 itself (not given in
+# the article). Assumption of this script: a shared control group with equal
+# allocation, so that the correlations between the arms are half of those
+# within an arm; corr(Y, Z) = sqrt(120 / 358) (120 and 358 events, Section
+# 4.1.2). Checked on the grid of step 0.5: at most the sum (7) and at most
+# alpha.
+cg <- seq(-3, 3, by = 0.5)
+n_holds <- 0
+worst <- c(sum = -Inf, alpha = -Inf)
+for (rxy in c(0.5, 0.7)) {
+  for (rxz in c(0.2, 0.3, 0.4)) {
+    b <- matrix(c(1, rxy, rxz, rxy, 1, sqrt(120 / 358), rxz,
+                  sqrt(120 / 358), 1), 3)
+    r <- kronecker(matrix(c(1, 0.5, 0.5, 1), 2), b)
+    s <- c("X1", "Y1", "Z1", "X2", "Y2", "Z2")
+    dimnames(r) <- list(s, s)
+    d <- design_kin1(r, paths_select(c(H1 = "X1", H2 = "X2"), cutpoint = 0,
+                                     phase2 = c("Y1", "Y2"),
+                                     phase3 = c("Z1", "Z2")), graph = g1)
+    t1 <- type1_2in1(d, shift = expand.grid(X1 = -cg, X2 = -cg))
+    n_holds <- n_holds + holds(t1, "graph_hypotheses")
+    f <- arm_curve(rxy, rxz, 0.5, cg)
+    bound <- as.vector(outer(f, f, "+"))
+    worst <- pmax(worst, c(max(t1$curve$type1 - bound),
+                           max(t1$curve$type1)))
+  }
+}
+add_le(src, "G1 with two arms (assumed correlations), at most the sum (7)",
+       0, worst[["sum"]])
+add_le(src, "G1 with two arms (assumed correlations), max over (c1, c2)",
+       0.025, worst[["alpha"]])
+add_eq(src, "condition graph_hypotheses holds (of 6 designs)", 6, n_holds, 0)
 
 res <- do.call(rbind, rows)
 utils::write.csv(res, file.path(out_dir, "validate_kin1_type1.csv"),

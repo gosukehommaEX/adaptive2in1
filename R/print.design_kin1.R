@@ -33,6 +33,22 @@ print.design_kin1 <- function(x, digits = 4, ...) {
   cat(sprintf("General design with %d path%s (design_kin1)\n",
               length(x$paths), if (length(x$paths) > 1L) "s" else ""))
   cat(sprintf("  Structure: %s\n", label[[x$structure$type]]))
+  g <- x$graph
+  if (!is.null(g)) {
+    cat(sprintf("  Graph (alpha = %s): weights %s\n", format(g$alpha),
+                paste(sprintf("%s %s", names(g$weights), f(g$weights)),
+                      collapse = ", ")))
+    tr <- which(g$transitions > 0, arr.ind = TRUE)
+    if (nrow(tr) > 0L) {
+      tr <- tr[order(tr[, 1], tr[, 2]), , drop = FALSE]
+      cat("    Transitions: ",
+          paste(sprintf("%s -> %s %s", rownames(g$transitions)[tr[, 1]],
+                        colnames(g$transitions)[tr[, 2]],
+                        f(g$transitions[tr])), collapse = ", "), "\n",
+          sep = "")
+    }
+    cat("    Boundaries of the paths: first step of the graph\n")
+  }
   if (length(x$decision) > 0L) {
     cat("  Decision statistics (mean): ",
         paste(sprintf("%s (%s)", x$decision, f(x$mean[x$decision])),

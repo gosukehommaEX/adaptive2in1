@@ -129,3 +129,42 @@ test_that("touching intervals and a complement inside are allowed", {
     path_kin1(list(X = c(-Inf, 0)), tests = c(Y = 2)),
     path_kin1(list(X = c(1, Inf)), tests = c(Z = 2)))), "design_kin1")
 })
+
+test_that("a graph sets the boundaries of the first step", {
+  des <- jin21_design()
+  q1 <- qnorm(1 - 0.025 / 2)
+  expect_identical(des$graph, graph_g1())
+  expect_equal(des$paths$expand_none$tests, c(Y1 = q1, Y2 = q1),
+               tolerance = 1e-15)
+  expect_equal(des$paths$expand_H1_H2$tests, c(Z1 = q1, Z2 = q1),
+               tolerance = 1e-15)
+  des2 <- jin21_design(graph_g2())
+  expect_equal(des2$paths$expand_none$tests, c(Y1 = qnorm(0.975), Y2 = Inf),
+               tolerance = 1e-15)
+  expect_null(design_kin1(corr_xyz(), two_paths())$graph)
+})
+
+test_that("invalid designs with a graph are rejected", {
+  r <- corr_pairs(c("X", "Y1", "Y2", "Z1"),
+                  c(X.Y1 = 0.6, X.Y2 = 0.5, X.Z1 = 0.4, Y1.Y2 = 0.3))
+  stay <- path_kin1(list(X = c(-Inf, 1)), tests = c(Y1 = NA, Y2 = NA),
+                    hypothesis = c("H1", "H2"))
+  go <- path_kin1(list(X = c(1, Inf)), tests = c(Z1 = NA), hypothesis = "H1")
+  expect_error(design_kin1(r, list(stay, go)), "only in a design with a graph")
+  expect_error(design_kin1(r, list(stay, go), graph = list()), "'graph'")
+  expect_error(design_kin1(r, list(stay, path_kin1(list(X = c(1, Inf)),
+                                                   tests = c(Z1 = 2),
+                                                   hypothesis = "H1")),
+                           graph = graph_g1()), "must be NA")
+  expect_error(design_kin1(r, list(stay, path_kin1(list(X = c(1, Inf)),
+                                                   tests = c(Z1 = NA),
+                                                   hypothesis = "H3")),
+                           graph = graph_g1()), "not in the graph: H3")
+  expect_error(design_kin1(r, list(path_kin1(list(X = c(-Inf, 1)),
+                                             tests = c(Y1 = NA, Y2 = NA),
+                                             hypothesis = c("H1", "H1")),
+                                   go), graph = graph_g1()),
+               "one statistic")
+  expect_error(design_kin1(r, list(go), graph = graph_g1()),
+               "not tested: H2")
+})

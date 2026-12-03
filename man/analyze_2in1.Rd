@@ -20,7 +20,8 @@ otherwise Z at the Phase 3 analysis. \code{NULL} (the default) returns
 only the interim decision. For a design created by
 \code{\link{design_kin1}}, a numeric vector of observed test
 statistics of the path taken, named by them; statistics not given (for
-example analyses not yet done) are \code{NA}.}
+example analyses not yet done) are \code{NA} (not allowed with a
+graph).}
 
 \item{z_interim}{Observed statistic of Z on the \code{n_interim} patients
 of rule \code{"li2024"} of sample size re-estimation. \code{NULL} (the
@@ -51,8 +52,9 @@ frame with the columns \code{statistic}, \code{hypothesis},
 \code{boundary}, \code{z} and \code{reject}, or \code{NULL} when no
 path is taken), \code{reject} (\code{TRUE} when a hypothesis is
 rejected, \code{FALSE} when all statistics are given and none exceeds
-its boundary, otherwise \code{NA}) and \code{rejected} (the rejected
-hypotheses).
+its boundary, otherwise \code{NA}), \code{rejected} (the rejected
+hypotheses) and \code{graph} (the graph of the design, or
+\code{NULL}).
 }
 \description{
 Applies the decision rule and the final test of a 2-in-1 design to the
@@ -78,7 +80,14 @@ For a design created by \code{\link{design_kin1}}, the path is the one
 whose region contains the observed decision statistics (\code{z_x}),
 and each observed test statistic of the path (\code{z_final}) is
 compared with its boundary; a hypothesis is rejected when at least one of
-its statistics exceeds its boundary.
+its statistics exceeds its boundary. With a graph (argument \code{graph}
+of \code{\link{design_kin1}}), all test statistics of the path must be
+given, and the hypotheses are tested by the sequentially rejective
+procedure of the graph with the p-values \code{1 - pnorm(z_final)} (1
+for the hypotheses not tested on the path); the boundary of a rejected
+hypothesis is then \code{qnorm(1 - w_j(I) * alpha)} with its weight
+\code{w_j(I)} in the set \code{I} of hypotheses not yet rejected at its
+step, and that of the others is the one of the final set.
 }
 \examples{
 des <- design_2in1(y = endpoint_continuous(delta = 0.3),

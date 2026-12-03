@@ -11,6 +11,8 @@
 #' under the null hypothesis. When the levels differ, lowering the
 #' boundaries until all levels equal their maximum only adds rejections, so
 #' the bound of a condition proved for equal levels is the largest level.
+#' For a design with a graph, only the condition of
+#' \code{.kin1_graph_condition()} is checked.
 #'
 #' Structure \code{"cutpoints"} (paths ordered by the interval of X):
 #' \itemize{
@@ -68,6 +70,7 @@
 #' @keywords internal
 #' @noRd
 .kin1_conditions <- function(design) {
+  if (!is.null(design$graph)) return(.kin1_graph_condition(design))
   st <- design$structure
   R <- design$corr
   paths <- design$paths[st$order]

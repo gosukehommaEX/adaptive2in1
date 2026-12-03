@@ -19,3 +19,11 @@ test_that("a general design is printed", {
   expect_output(print(des_1), "General design with 1 path \\(")
   expect_output(print(des_1), "always")
 })
+
+test_that("a design with a graph is printed", {
+  des <- jin21_design()
+  expect_output(print(des), "Graph \\(alpha = 0.025\\): weights H1 0.5000")
+  expect_output(print(des), "Transitions: H1 -> H2 1.0000")
+  expect_output(print(des), "Boundaries of the paths: first step")
+  expect_output(print(des), "Z2 > 2.2414 \\[H2, mean")
+})

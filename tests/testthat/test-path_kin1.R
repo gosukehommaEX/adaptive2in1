@@ -47,3 +47,13 @@ test_that("invalid inputs are rejected", {
   expect_error(path_kin1(tests = c(Y = 2), n = -1), "'n'")
   expect_error(path_kin1(tests = c(Y = 2), n = c(1, 2)), "'n'")
 })
+
+test_that("boundaries set by a graph are given as NA", {
+  p <- path_kin1(region = list(X = c(0.5, Inf)), tests = c(Z1 = NA, Z2 = NA),
+                 hypothesis = c("PFS", "OS"))
+  expect_identical(p$tests, c(Z1 = NA_real_, Z2 = NA_real_))
+  expect_identical(path_kin1(tests = c(Y = NA_real_))$tests,
+                   c(Y = NA_real_))
+  expect_error(path_kin1(tests = c(NA, NA)), "'tests'")
+  expect_error(path_kin1(tests = c(Y = NA, Z = -Inf)), "'tests'")
+})

@@ -135,3 +135,53 @@ test_that("invalid inputs for a general design are rejected", {
   expect_error(analyze_2in1(des, z_x = c(X = 1), z_interim = 1),
                "z_interim")
 })
+
+test_that("a design with a graph rejects hypotheses by the graph", {
+  des <- jin21_design()
+  q1 <- qnorm(1 - 0.025 / 2)
+  q0 <- qnorm(1 - 0.025)
+  # Z1 above q1: H1 rejected, its level passed on to H2 (Z2 above q0)
+  res <- analyze_2in1(des, z_x = c(X = 2), z_final = c(Z1 = 2.3, Z2 = 1.97))
+  expect_identical(res$path, "expand_H1_H2")
+  expect_identical(res$rejected, c("H1", "H2"))
+  expect_true(res$reject)
+  expect_equal(res$tests$boundary, c(q1, q0), tolerance = 1e-12)
+  expect_identical(res$graph, des$graph)
+  # Neither statistic above q1
+  res <- analyze_2in1(des, z_x = c(X = 2), z_final = c(Z1 = 2.1, Z2 = 2.0))
+  expect_identical(res$rejected, character(0))
+  expect_false(res$reject)
+  expect_equal(res$tests$boundary, c(q1, q1), tolerance = 1e-12)
+  # H2 rejected first in the Phase 2 path; H1 not above q0
+  res <- analyze_2in1(des, z_x = c(X = 1), z_final = c(Y1 = 1.9, Y2 = 2.25))
+  expect_identical(res$path, "expand_none")
+  expect_identical(res$tests$reject, c(FALSE, TRUE))
+  expect_equal(res$tests$boundary, c(q0, q1), tolerance = 1e-12)
+  # G2: H2 has no level until H1 is rejected
+  res <- analyze_2in1(jin21_design(graph_g2()), z_x = c(X = 2),
+                      z_final = c(Z1 = 1.5, Z2 = 3))
+  expect_identical(res$tests$reject, c(FALSE, FALSE))
+  expect_equal(res$tests$boundary, c(q0, Inf))
+  # Without the final statistics, the boundaries of the first step
+  res <- analyze_2in1(des, z_x = c(X = 2))
+  expect_true(is.na(res$reject))
+  expect_true(all(is.na(res$tests$reject)))
+  expect_equal(res$tests$boundary, c(q1, q1), tolerance = 1e-12)
+  expect_error(analyze_2in1(des, z_x = c(X = 2), z_final = c(Z1 = 3)),
+               "all test statistics")
+})
+
+test_that("a hypothesis not tested on the path has the p-value 1", {
+  r <- corr_pairs(c("X", "Y1", "Y2", "Z1"),
+                  c(X.Y1 = 0.6, X.Y2 = 0.5, X.Z1 = 0.4, Y1.Y2 = 0.3))
+  des <- design_kin1(r, list(
+    stay = path_kin1(list(X = c(-Inf, 1)), tests = c(Y1 = NA, Y2 = NA),
+                     hypothesis = c("H1", "H2")),
+    go = path_kin1(list(X = c(1, Inf)), tests = c(Z1 = NA),
+                   hypothesis = "H1")), graph = graph_g1())
+  res <- analyze_2in1(des, z_x = c(X = 2), z_final = c(Z1 = 2.3))
+  expect_identical(res$rejected, "H1")
+  expect_equal(res$tests$boundary, qnorm(1 - 0.025 / 2), tolerance = 1e-12)
+  res <- analyze_2in1(des, z_x = c(X = 2), z_final = c(Z1 = 2.2))
+  expect_false(res$reject)
+})
