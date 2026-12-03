@@ -1,0 +1,198 @@
+---
+title: "Type I error rate of the 2-in-1 design"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Type I error rate of the 2-in-1 design}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4)
+```
+
+```{r setup}
+library(adaptive2in1)
+```
+
+## Overview
+
+In the 2-in-1 design, the trial stays a Phase 2 trial when the interim
+statistic X is below the cutpoint $c$ and is expanded into a Phase 3 trial
+otherwise. Each final analysis is tested at the full level, with the
+critical value $w$, so that under the null hypothesis
+$E(Y) = E(Z) = 0$ the overall type I error rate is
+$$
+P(X < c, Y > w) + P(X \ge c, Z > w).
+$$
+Chen et al. (2018) showed that this does not exceed $P(Y > w)$, the
+nominal level, when the correlation of X with Y is not smaller than that
+with Z, $\rho_{XY} \ge \rho_{XZ}$, whatever the cutpoint. This vignette
+shows the type I error rate as a function of the cutpoint with
+`type1_2in1()`: for an interim endpoint different from the final endpoint
+(where the effect on X is a nuisance parameter), when the condition fails,
+for the same endpoint at all analyses, and with different levels on the
+two paths (Deng et al., 2018).
+
+## A different interim endpoint
+
+When X is a different endpoint, the null hypothesis says nothing about its
+effect, and the type I error rate depends on the standardized cutpoint
+$c - E(X)$. `type1_2in1()` evaluates it over the values in `shift` and
+reports the maximum. The correlations of the test statistics are given
+directly with `stat_corr`; the effects of the endpoints do not matter here.
+The following reproduces Figure 1 of Chen et al. (2018).
+
+```{r}
+chen <- function(xy, xz) {
+  design_2in1(y = endpoint_continuous(delta = 0),
+              x = endpoint_continuous(delta = 0),
+              n = c(100, 200, 400), cutpoint = 0,
+              stat_corr = c(xy = xy, xz = xz))
+}
+shift <- seq(-3.5, 3.5, by = 0.05)
+grid <- expand.grid(xz = c(0.2, 0.3, 0.4), xy = c(0.5, 0.7))
+curves <- lapply(seq_len(nrow(grid)), function(i) {
+  type1_2in1(chen(grid$xy[i], grid$xz[i]), shift = shift)
+})
+grid$minimum <- vapply(curves, function(t) min(t$curve$type1), numeric(1))
+grid$maximum <- vapply(curves, function(t) t$max_type1, numeric(1))
+grid$condition <- vapply(curves, function(t) t$condition, logical(1))
+```
+
+```{r chen-figure, fig.cap = "Type I error rate as a function of the standardized cutpoint of X (Chen et al., 2018, Figure 1)."}
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+for (xy in c(0.5, 0.7)) {
+  plot(NA, xlim = range(shift), ylim = c(0, 0.025),
+       xlab = "Standardized cutpoint for X", ylab = "Type I error rate",
+       main = bquote(rho[XY] == .(xy)))
+  for (k in which(grid$xy == xy)) {
+    lines(curves[[k]]$curve$shift, curves[[k]]$curve$type1,
+          lty = match(grid$xz[k], c(0.2, 0.3, 0.4)))
+  }
+  legend("bottomleft", lty = 1:3, bty = "n",
+         legend = c(expression(rho[XZ] == 0.2), expression(rho[XZ] == 0.3),
+                    expression(rho[XZ] == 0.4)))
+}
+par(op)
+```
+
+The type I error rate tends to the level 0.025 when the cutpoint is very
+low or very high, where the trial is almost surely expanded or kept as a
+Phase 2 trial, and is below it in between. The larger the difference
+between $\rho_{XY}$ and $\rho_{XZ}$, the lower the minimum: it is
+`r round(grid$minimum[grid$xy == 0.5 & grid$xz == 0.2], 4)` for
+$\rho_{XY} = 0.5$ and $\rho_{XZ} = 0.2$, and
+`r round(grid$minimum[grid$xy == 0.7 & grid$xz == 0.2], 4)` for
+$\rho_{XY} = 0.7$ and $\rho_{XZ} = 0.2$. The maximum over the cutpoints is
+`r sprintf("%.6f", max(grid$maximum))` in all six cases, and the element
+`condition` is `r all(grid$condition)` in all of them.
+
+## When the condition fails
+
+If X is more strongly correlated with Z than with Y, the trials that are
+expanded are those in which a high value of Z is more likely, and the type
+I error rate can exceed the level. Chen et al. (2018) suggest a sensitivity
+analysis at half the level (a Bonferroni correction) when the condition is
+in doubt.
+
+```{r}
+viol <- chen(0.3, 0.6)
+t1_viol <- type1_2in1(viol, shift = shift)
+viol_bonf <- design_2in1(y = endpoint_continuous(delta = 0),
+                         x = endpoint_continuous(delta = 0),
+                         n = c(100, 200, 400), cutpoint = 0,
+                         alpha = 0.025 / 2,
+                         stat_corr = c(xy = 0.3, xz = 0.6))
+t1_bonf <- type1_2in1(viol_bonf, shift = shift)
+```
+
+With $\rho_{XY} = 0.3$ and $\rho_{XZ} = 0.6$, the condition does not hold
+(`condition` is `r t1_viol$condition`) and the type I error rate reaches
+`r round(t1_viol$max_type1, 4)` at the standardized cutpoint
+`r t1_viol$shift_at_max`. With both final analyses at the level 0.0125,
+the maximum is `r round(t1_bonf$max_type1, 4)`, below 0.025.
+
+```{r viol-figure, fig.cap = "Type I error rate when the correlation of X with Z exceeds that with Y."}
+plot(t1_viol$curve$shift, t1_viol$curve$type1, type = "l",
+     ylim = c(0, 0.035), xlab = "Standardized cutpoint for X",
+     ylab = "Type I error rate")
+lines(t1_bonf$curve$shift, t1_bonf$curve$type1, lty = 2)
+abline(h = 0.025, col = "grey")
+legend("bottomleft", lty = 1:2, bty = "n",
+       legend = c("Level 0.025 on each path", "Level 0.0125 on each path"))
+```
+
+## The same endpoint at all analyses
+
+When X, Y and Z are the same endpoint, the null hypothesis also fixes the
+effect on X at zero, and the type I error rate is a single number for each
+cutpoint. Its correlations are determined by the sample sizes:
+$\rho_{XY} = \sqrt{n_1 / n_2}$ is larger than
+$\rho_{XZ} = \sqrt{n_1 / n_3}$, so the condition always holds.
+
+```{r}
+cut_z <- seq(-3, 4, by = 0.05)
+same <- vapply(cut_z, function(cc) {
+  type1_2in1(design_2in1(y = endpoint_continuous(delta = 0.3),
+                         n = c(100, 200, 600), cutpoint = cc))$type1
+}, numeric(1))
+```
+
+```{r same-figure, fig.cap = "Type I error rate with the same endpoint at all analyses (100, 200 and 600 patients)."}
+plot(cut_z, same, type = "l", ylim = c(0, 0.025),
+     xlab = "Cutpoint of the interim statistic", ylab = "Type I error rate")
+abline(h = 0.025, col = "grey")
+```
+
+For 100 patients at the interim analysis, 200 in the Phase 2 trial and 600
+in the Phase 3 trial, the type I error rate lies between
+`r round(min(same), 4)` and `r round(max(same), 4)` over the cutpoints from
+`r min(cut_z)` to `r max(cut_z)`, with its minimum at the cutpoint
+`r cut_z[which.min(same)]`. The design is conservative; the weighted (CHW)
+final test of Bai and Deng (2019) uses the full level for every cutpoint
+(see `vignette("extensions")`).
+
+## Different levels on the two paths
+
+Deng et al. (2018) test the Phase 2 ("Go Slow") path at the one-sided level
+0.15 and the Phase 3 ("Go Fast") path at 0.05, with 30, 60 and 100 patients
+per arm. The levels differ, so the bound of Chen et al. (2018) is the
+larger level, and the type I error rate moves between the two levels as
+the cutpoint changes.
+
+```{r}
+cut_eff <- seq(-0.4, 1, by = 0.02)
+deng <- vapply(cut_eff, function(cc) {
+  type1_2in1(design_2in1(y = endpoint_continuous(delta = 0.4),
+                         n = c(60, 120, 200), cutpoint = cc,
+                         cutpoint_scale = "effect",
+                         alpha = c(0.15, 0.05)))$type1
+}, numeric(1))
+deng_04 <- deng[abs(cut_eff - 0.4) < 1e-8]
+```
+
+```{r deng-figure, fig.cap = "Type I error rate with the levels 0.15 (Phase 2 path) and 0.05 (Phase 3 path)."}
+plot(cut_eff, deng, type = "l", ylim = c(0, 0.15),
+     xlab = "Cutpoint of the observed standardized effect",
+     ylab = "Type I error rate")
+abline(h = c(0.05, 0.15), col = "grey")
+```
+
+The type I error rate rises from `r round(min(deng), 3)` for a low cutpoint
+to `r round(max(deng), 3)` for a high one; at the cutpoint 0.4 of Deng et
+al. (2018) it is `r round(deng_04, 3)`.
+
+## References
+
+Bai X, Deng Q (2019). Applying CHW method to 2-in-1 design: gain or lose?
+Journal of Biopharmaceutical Statistics, 29(4), 714-721.
+
+Chen C, Anderson K, Mehrotra DV, Rubin EH, Tse A (2018). A 2-in-1 adaptive
+phase 2/3 design for expedited oncology drug development. Contemporary
+Clinical Trials, 64, 238-242.
+
+Deng Q, Bai X, Ting N (2018). Dynamic development paths for expanding a
+proof-of-concept study to explore dose range. Statistics in Medicine,
+37(22), 3244-3253.

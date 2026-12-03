@@ -38,6 +38,12 @@ reference:
     contents:
       - starts_with("print.")
 articles:
+  - title: Basics
+    navbar: Basics
+    contents:
+      - type1
+      - binary
+      - estimation
   - title: Extensions
     navbar: Extensions
     contents:

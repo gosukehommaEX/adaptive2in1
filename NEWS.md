@@ -23,6 +23,12 @@
   designs; full data strategy; benefit-cost ratio).
 * The volume and pages of Li et al. (2024, Journal of Biopharmaceutical
   Statistics) are added to the references.
+* New vignettes `vignette("type1")` (the type I error rate over the
+  cutpoint; Chen et al., 2018, Figure 1, and Deng et al., 2018),
+  `vignette("binary")` (the tests of the exact calculation; Homma and
+  Yoshida, 2026) and `vignette("estimation")` (bias and intervals of the
+  estimates; Li et al., 2021; Bai et al., 2024). The pkgdown site groups
+  the articles and shows the package logo.
 
 # adaptive2in1 0.2.0
 

@@ -1,0 +1,204 @@
+---
+title: "Estimation after a 2-in-1 trial"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Estimation after a 2-in-1 trial}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4)
+```
+
+```{r setup}
+library(adaptive2in1)
+```
+
+## Overview
+
+The interim decision of a 2-in-1 design selects the path on the data, so
+the usual (naive) estimate of the treatment effect at the end of the trial
+is biased: given the Phase 3 path it tends to overestimate the effect, and
+given the Phase 2 path to underestimate it. `estimate_2in1()` computes five
+estimates with their confidence intervals.
+
+| `method` | Estimate | Article |
+|---|---|---|
+| `naive` | Estimate of the final analysis of the path taken | |
+| `mean_unbiased` | Weighted mean of the interim and the later patients, unbiased over the two paths | Li et al. (2021) |
+| `median_unbiased` | Weighted statistic that is standard normal at the true effect | Li et al. (2021) |
+| `cba_all` | Naive estimate minus its conditional bias given the path, with the effect on X estimated from all patients of the path | Bai et al. (2024) |
+| `cba_s2` | The same, with the effect on X estimated from the patients enrolled after the interim analysis | Bai et al. (2024) |
+
+The examples use the setting of the simulations of Li et al. (2021) and Bai
+et al. (2024): a continuous endpoint with unit variance, 50 patients per
+group at the interim analysis, 100 per group in the Phase 2 trial and 300
+per group in the Phase 3 trial (totals 100, 200 and 600), the same endpoint
+at all analyses and the cutpoint 1.5 on the interim statistic.
+
+```{r}
+des <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                   n = c(100, 200, 600), cutpoint = 1.5)
+```
+
+## Analysis of one trial
+
+Suppose that the interim estimate is 0.35 and the trial is expanded, and
+that the estimate at the Phase 3 analysis is 0.28. `analyze_2in1()` takes
+the test statistics, which here are the estimates times the square roots of
+the informations.
+
+```{r}
+z_x <- 0.35 * sqrt(des$info[["x"]])
+z_final <- 0.28 * sqrt(des$info[["z"]])
+res <- analyze_2in1(des, z_x = z_x, z_final = z_final)
+est <- estimate_2in1(des, theta_x = 0.35, theta_final = 0.28)
+est
+```
+
+The trial takes the `r res$path` path and the final test
+`r if (res$reject) "rejects" else "does not reject"` the null hypothesis
+(one-sided p-value `r sprintf("%.1e", res$p_value)`). The conditional bias
+adjusted estimates `r round(est$estimate[4], 3)` and
+`r round(est$estimate[5], 3)` are smaller than the naive estimate
+`r round(est$estimate[1], 3)`.
+
+## Bias of the naive estimate
+
+`simulate_2in1()` draws the estimates of each simulated trial on both
+paths, so the bias of the naive estimate can be computed for several
+cutpoints from the same trials. With the same endpoint at all analyses, the
+overall bias has the closed form of equation (4) of Li et al. (2021),
+$$
+\left(\frac{1}{I_3} - \frac{1}{I_2}\right) \sqrt{I_1}\,
+\phi\!\left(c - \sqrt{I_1}\,\theta\right),
+$$
+where $I_1$, $I_2$ and $I_3$ are the informations at the three analyses.
+
+```{r}
+sim <- simulate_2in1(des, nsim = 4000, seed = 2021)
+theta <- 0.3
+cut_c <- seq(0.5, 2.5, by = 0.25)
+bias <- t(vapply(cut_c, function(cc) {
+  up <- sim$z_x >= cc
+  naive <- ifelse(up, sim$theta_z, sim$theta_y)
+  c(overall = mean(naive) - theta,
+    phase2 = mean(naive[!up]) - theta,
+    phase3 = mean(naive[up]) - theta)
+}, numeric(3)))
+info <- des$info
+li_bias <- function(cc) {
+  (1 / info[["z"]] - 1 / info[["y"]]) * sqrt(info[["x"]]) *
+    dnorm(cc - sqrt(info[["x"]]) * theta)
+}
+```
+
+```{r bias-figure, fig.cap = "Bias of the naive estimate over the cutpoint (true effect 0.3, 4000 simulated trials); the line is equation (4) of Li et al. (2021)."}
+matplot(cut_c, bias, pch = c(16, 2, 6), col = "black",
+        xlab = "Cutpoint c", ylab = "Bias of the naive estimate",
+        ylim = c(-0.2, 0.08))
+curve(li_bias(x), add = TRUE)
+abline(h = 0, col = "grey")
+legend("bottomright", pch = c(16, 2, 6), bty = "n",
+       legend = c("Overall", "Given the Phase 2 path",
+                  "Given the Phase 3 path"))
+```
+
+The overall bias is negative and small, at most
+`r round(max(abs(li_bias(cut_c))), 3)` in absolute value by equation (4),
+whereas the bias given the Phase 2 path is large: it is
+`r round(bias[cut_c == 1.5, "phase2"], 3)` at the cutpoint 1.5, about
+`r round(100 * abs(bias[cut_c == 1.5, "phase2"]) / theta)`% of the true
+effect.
+
+## Comparison of the five estimates
+
+At the cutpoint 1.5, each simulated trial is analysed with
+`estimate_2in1()`.
+
+```{r}
+est_sim <- t(vapply(seq_len(nrow(sim)), function(i) {
+  s <- sim[i, ]
+  e <- estimate_2in1(des, theta_x = s$theta_x,
+                     theta_final = if (s$expand) s$theta_z else s$theta_y)
+  c(e$estimate, e$lower, e$upper)
+}, numeric(15)))
+up <- sim$expand
+m <- 1:5
+cover <- est_sim[, m + 5] <= theta & est_sim[, m + 10] >= theta
+summ <- data.frame(
+  method = c("naive", "mean_unbiased", "median_unbiased", "cba_all",
+             "cba_s2"),
+  bias = colMeans(est_sim[, m]) - theta,
+  bias_phase2 = colMeans(est_sim[!up, m]) - theta,
+  bias_phase3 = colMeans(est_sim[up, m]) - theta,
+  rmse = sqrt(colMeans((est_sim[, m] - theta)^2)),
+  cover_phase2 = colMeans(cover[!up, ]),
+  cover_phase3 = colMeans(cover[up, ]))
+knitr::kable(summ, digits = 3,
+             col.names = c("Estimate", "Overall bias", "Bias, Phase 2",
+                           "Bias, Phase 3", "RMSE", "Coverage, Phase 2",
+                           "Coverage, Phase 3"))
+```
+
+The trial was expanded in `r round(100 * mean(up))`% of the
+`r nrow(sim)` simulated trials, and the Monte Carlo standard errors of the
+biases are about `r round(sd(est_sim[, 1]) / sqrt(nrow(sim)), 3)` overall.
+The mean unbiased estimate has an overall bias close to zero
+(`r sprintf("%.4f", summ$bias[2])`) but an RMSE of
+`r round(summ$rmse[2], 3)`, larger than that of the naive estimate
+(`r round(summ$rmse[1], 3)`). Given the Phase 2 path,
+the naive, mean unbiased and median unbiased estimates coincide, with a bias
+of `r round(summ$bias_phase2[1], 3)`, and the conditional bias adjusted
+estimates reduce it to `r round(summ$bias_phase2[4], 3)` and
+`r round(summ$bias_phase2[5], 3)`. Given the Phase 3 path, the conditional
+bias adjusted estimates have biases of
+`r sprintf("%.4f", summ$bias_phase3[4])` and
+`r sprintf("%.4f", summ$bias_phase3[5])`, against
+`r round(summ$bias_phase3[1], 3)` for the naive estimate. The mean unbiased
+estimate has no interval; the coverage of the 95% intervals of the other
+estimates given each path lies between
+`r round(min(summ[-2, c("cover_phase2", "cover_phase3")]), 3)` and
+`r round(max(summ[-2, c("cover_phase2", "cover_phase3")]), 3)`.
+
+## A different interim endpoint
+
+When X is a different endpoint from Y and Z, the estimates need more input:
+the estimate of the final endpoint from the interim patients (`theta_u`)
+for the mean and median unbiased estimates, and the estimates of the effect
+on X from all patients of the path (`theta_x_final`) or from the patients
+enrolled after the interim analysis (`theta_x_stage2`) for the conditional
+bias adjusted estimates. The patient-level correlation of the two endpoints
+is given with `endpoint_corr`. The values below are illustrative.
+
+```{r}
+des_x <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                     x = endpoint_continuous(delta = 0.3),
+                     n = c(100, 200, 600), cutpoint = 1.5,
+                     endpoint_corr = c(xy = 0.7))
+# Estimate on X of the patients enrolled after the interim analysis, from
+# the estimates of the interim patients (information 25) and of all
+# patients of the Phase 3 path (information 150)
+x_stage2 <- (150 * 0.25 - 25 * 0.42) / (150 - 25)
+estimate_2in1(des_x, theta_x = 0.42, theta_final = 0.3, theta_u = 0.5,
+              theta_x_final = 0.25, theta_x_stage2 = x_stage2)
+```
+
+The standard errors of the conditional bias adjusted estimates use the
+covariance of the estimate on X and the naive estimate given the path; the
+argument `cba_se` chooses between the exact covariance (the default) and
+the rule of Bai et al. (2024). The hypothetical example of Bai et al.
+(2024) is reproduced by `inst/reproduce/reproduce_Bai2024.R`, and the bias
+and coverage of the estimates are checked by patient-level simulation in
+`inst/validation/validate_estimators.R`.
+
+## References
+
+Bai X, Deng Q, Li W (2024). Conditional bias adjusted estimator of treatment
+effect in 2-in-1 adaptive design. Journal of Biopharmaceutical Statistics.
+
+Li W, Bai X, Deng Q, Liu F, Chen C (2021). Estimation of treatment effect in
+2-in-1 adaptive design and some of its extensions. Statistics in Medicine,
+40, 2556-2577.

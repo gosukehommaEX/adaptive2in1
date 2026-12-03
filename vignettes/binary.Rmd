@@ -1,0 +1,171 @@
+---
+title: "Exact calculation for binary endpoints"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Exact calculation for binary endpoints}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4)
+```
+
+```{r setup}
+library(adaptive2in1)
+```
+
+## Overview
+
+When the same binary endpoint is used at all analyses, the operating
+characteristics of a 2-in-1 design can be computed exactly by summing
+binomial probabilities over all numbers of responders (Homma and Yoshida,
+2026). The interim decision compares the observed difference in response
+proportions with the cutpoint $C$, and each final analysis uses one of the
+following tests, chosen with the argument `test` of `oc_2in1()`,
+`type1_2in1()` and `size_2in1()` with `method = "exact"`.
+
+| `test` | Test of the final analyses |
+|---|---|
+| `"wald"` | Wald test (the default) |
+| `"chisq"` | Pearson chi-squared test |
+| `"fisher"` | Fisher exact test |
+| `"fisher_midp"` | Fisher mid-P test |
+| `"zpool"` | Z-pooled exact unconditional test |
+| `"boschloo"` | Boschloo exact unconditional test |
+
+Under the null hypothesis the common response probability is a nuisance
+parameter. `type1_2in1()` reports the type I error rate at the control
+probability of the design and its maximum over a grid of common
+probabilities (`p_grid`, 100 values from 0 to 1 by default), the test size.
+This vignette compares the five tests studied by Homma and Yoshida (2026);
+the Wald test is not among them.
+
+## Test size and power over the cutpoint
+
+Case A of Homma and Yoshida (2026) has response probabilities 0.6 and 0.2,
+30 patients per group in the Phase 3 trial, and 9 patients per group at
+the interim analysis and added in the Phase 2 part ($\pi_1 = \pi_2 = 0.3$,
+balanced allocation). In the package these are the totals 18, 36 and 60.
+Both final analyses use the one-sided level 0.025.
+
+```{r}
+tests <- c(chisq = "Chisq", fisher = "Fisher", fisher_midp = "Fisher-midP",
+           zpool = "Z-pool", boschloo = "Boschloo")
+case_a <- function(cutpoint, n = c(18, 36, 60)) {
+  design_2in1(y = endpoint_binary(p_trt = 0.6, p_ctl = 0.2), n = n,
+              cutpoint = cutpoint, cutpoint_scale = "effect")
+}
+cut_c <- seq(-1, 1, by = 0.05)
+size_c <- sapply(names(tests), function(tt) {
+  vapply(cut_c, function(cc) {
+    type1_2in1(case_a(cc), method = "exact", test = tt)$max_type1
+  }, numeric(1))
+})
+power_c <- sapply(names(tests), function(tt) {
+  vapply(cut_c, function(cc) {
+    oc_2in1(case_a(cc), method = "exact", test = tt)$power
+  }, numeric(1))
+})
+```
+
+```{r size-figure, fig.cap = "Test size and power of each test over the cutpoint (Case A, balanced allocation; Homma and Yoshida, 2026, Figure 2)."}
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+cols <- c("black", "#D2522F", "#6E7787", "#1B6FA8", "#3A8E3A")
+matplot(cut_c, size_c, type = "s", lty = 1, col = cols, ylim = c(0, 0.035),
+        xlab = "Cutpoint C", ylab = "Test size", main = "Test size")
+abline(h = 0.025, lty = 2)
+legend("bottomleft", legend = tests, col = cols, lty = 1, bty = "n",
+       cex = 0.8)
+matplot(cut_c, power_c, type = "s", lty = 1, col = cols, ylim = c(0.6, 1),
+        xlab = "Cutpoint C", ylab = "Power", main = "Power")
+par(op)
+```
+
+The curves are steps because only the observed differences in proportions
+that can occur with 9 patients per group change the decision. The test
+size of the Pearson chi-squared test exceeds 0.025 for most cutpoints (up
+to `r round(max(size_c[, "chisq"]), 4)`), and that of the Fisher mid-P test
+exceeds it slightly for the cutpoints at or below 0 (up to
+`r round(max(size_c[cut_c <= 0, "fisher_midp"]), 4)`). The Fisher, Z-pooled
+and Boschloo tests keep the test size at or below 0.025 for every cutpoint
+(largest values `r round(max(size_c[, "fisher"]), 4)`,
+`r round(max(size_c[, "zpool"]), 4)` and
+`r round(max(size_c[, "boschloo"]), 4)`), the Fisher test with the lowest
+power.
+
+## Normal approximation and exact calculation
+
+The default `method = "normal"` treats the test statistics as normal. With
+small samples this can differ noticeably from the exact operating
+characteristics.
+
+```{r}
+des_a <- case_a(0.4)
+oc_normal <- oc_2in1(des_a)
+oc_exact <- oc_2in1(des_a, method = "exact", test = "wald")
+```
+
+At the cutpoint 0.4, the normal approximation gives a power of
+`r round(oc_normal$power, 3)` and a probability of expansion of
+`r round(oc_normal$prob_expand, 3)`, against `r round(oc_exact$power, 3)`
+and `r round(oc_exact$prob_expand, 3)` by the exact calculation with the
+Wald test.
+
+## Maximum sample size
+
+`size_2in1()` with `method = "exact"` searches for the smallest sample
+sizes whose exact power reaches the target, keeping the ratios of the stage
+sample sizes given in `n` ($\pi_1 = \pi_2 = 0.3$ below). The design it
+returns gives the expected sample size (ESS) and the probability of
+expansion (Go probability) at those sample sizes.
+
+```{r}
+des_size <- case_a(0.4, n = c(30, 60, 100))
+tab <- do.call(rbind, lapply(names(tests), function(tt) {
+  sz <- size_2in1(des_size, power = 0.8, method = "exact", test = tt)
+  oc <- oc_2in1(sz$design, method = "exact", test = tt)
+  data.frame(test = tests[[tt]], total = sz$n[3],
+             power = round(sz$power, 3), ESS = round(oc$expected_n, 1),
+             go = round(oc$prob_expand, 2))
+}))
+knitr::kable(tab, col.names = c("Test", "Total maximum sample size",
+                                "Power", "ESS", "Go probability"))
+```
+
+With the cutpoint 0.4 and a target power of 0.8, these are the values of
+Case A with balanced allocation and $C = 0.4$ in Table 1 of Homma and
+Yoshida (2026). The Fisher test needs the largest sample size.
+
+## Application: mitapivat in pyruvate kinase deficiency
+
+Homma and Yoshida (2026) plan a 2-in-1 trial of mitapivat with response
+probabilities 0.35 and 0.05, 63 patients per group in the Phase 3 trial, 7
+per group at the interim analysis ($\pi_1 = 0.1$), 19 per group added in
+the Phase 2 part and the cutpoint 0.15.
+
+```{r}
+des_m <- design_2in1(y = endpoint_binary(p_trt = 0.35, p_ctl = 0.05),
+                     n = c(14, 52, 126), cutpoint = 0.15,
+                     cutpoint_scale = "effect")
+tab_m <- do.call(rbind, lapply(names(tests), function(tt) {
+  data.frame(test = tests[[tt]],
+             power = oc_2in1(des_m, method = "exact", test = tt)$power,
+             size = type1_2in1(des_m, method = "exact",
+                               test = tt)$max_type1)
+}))
+go_m <- oc_2in1(des_m, method = "exact", test = "chisq")
+knitr::kable(tab_m, digits = c(0, 3, 4),
+             col.names = c("Test", "Power", "Test size"))
+```
+
+The Go probability is `r round(go_m$prob_expand, 2)` and the ESS
+`r round(go_m$expected_n, 1)`, and the power and test size of each test are
+those of the first row of Table 2 of Homma and Yoshida (2026). Both tables
+are reproduced in full by `inst/reproduce/reproduce_Homma2026.R`.
+
+## References
+
+Homma G, Yoshida T (2026). Analytical evaluation of the 2-in-1 adaptive
+design for binary endpoints. Statistics in Medicine, 45, e70349.

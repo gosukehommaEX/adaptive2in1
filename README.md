@@ -103,8 +103,12 @@ d <- design_kin1(corr = R, paths = list(
 type1_2in1(d)
 ```
 
-The vignettes `vignette("adaptive2in1")` and `vignette("extensions")` give
-more examples, one for each article on the extensions.
+More examples are given in six vignettes: `vignette("adaptive2in1")`
+(introduction), `vignette("type1")` (type I error rate),
+`vignette("binary")` (exact calculation for binary endpoints),
+`vignette("estimation")` (estimation after the trial),
+`vignette("extensions")` and `vignette("enrichment")` (one example for each
+article on the extensions).
 
 ## References
 
