@@ -1,0 +1,383 @@
+---
+title: "Extensions of the 2-in-1 design"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Extensions of the 2-in-1 design}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+```{r setup}
+library(adaptive2in1)
+```
+
+## Overview
+
+The 2-in-1 design of Chen et al. (2018), described in
+`vignette("adaptive2in1")`, has been extended in several directions. The
+package covers them by two routes.
+
+- Extensions that keep one interim statistic X and one final analysis on
+  each path are arguments of `design_2in1()`: different levels on the two
+  paths, the weighted (CHW) final test and sample size re-estimation of the
+  Phase 3 path.
+- Extensions with more statistics are specified at the level of the test
+  statistics with `design_kin1()`: a correlation matrix of all statistics
+  and a list of paths, each with a region of the decision statistics and
+  the tests carried out when the trial takes it. Group sequential analyses,
+  several endpoints, decisions over time, several treatment arms and the
+  graphical approach to multiple testing are all of this form.
+  `corr_2in1()` builds the correlation matrix, `path_kin1()` and
+  `paths_select()` the paths, `bound_2in1()` the group sequential
+  boundaries and `graph_2in1()` the graph.
+
+`oc_2in1()`, `type1_2in1()` and `analyze_2in1()` accept designs of both
+kinds.
+
+| Article | Extension | Functions |
+|---|---|---|
+| Deng et al. (2018) | Different levels on the two paths | `design_2in1(alpha = )` |
+| Bai and Deng (2019) | Weighted (CHW) final test | `design_2in1(final_test = "chw")` |
+| Cui et al. (2019) | Weighted test with sample size re-estimation | `ssr_2in1("cui2019")` |
+| Li et al. (2024) | Sample size re-estimation of the Phase 3 path | `ssr_2in1("li2024")`, `cmin_2in1()` |
+| Zhang et al. (2024) | Group sequential Phase 3 | `design_kin1()`, `corr_2in1()`, `bound_2in1()` |
+| Fan et al. (2020) | Two endpoints after expansion | `design_kin1()`, `path_kin1()` |
+| Chen et al. (2020) | Decisions over time (K-in-1) | `design_kin1()`, `corr_2in1()` |
+| Jin and Zhang (2021) | Two endpoints tested by a graph | `graph_2in1()`, `paths_select()` |
+| Jin and Zhang (2022) | Selection among treatment arms | `paths_select()`, `graph_2in1()` |
+
+## Different levels on the two paths
+
+Deng et al. (2018) start a proof-of-concept trial with 30 patients per arm.
+If the observed standardized effect at the interim analysis reaches
+$\delta_c$, the trial goes fast: it continues to 100 patients per arm and
+tests the effect at the one-sided level 0.05 (lower doses are also added,
+which the package does not model). Otherwise it goes slow: it stops at 60
+patients per arm and tests at the level 0.15. In `design_2in1()` the Go
+Slow path is the Phase 2 path, the Go Fast path the Phase 3 path, and
+`alpha` gives the levels of the two paths. The sample sizes are totals over
+the two arms.
+
+```{r}
+des_d <- design_2in1(y = endpoint_continuous(delta = 0.4),
+                     n = c(60, 120, 200), cutpoint = 0.4,
+                     cutpoint_scale = "effect", alpha = c(0.15, 0.05))
+oc_d <- oc_2in1(des_d)
+```
+
+With a true effect of 0.4 and $\delta_c = 0.4$, the probability of going
+fast is `r round(oc_d$prob_expand, 3)`, that of going fast and succeeding
+`r round(oc_d$power_phase3, 3)` and that of going slow and succeeding
+`r round(oc_d$power_phase2, 3)`, as in Table 2 of Deng et al. (2018).
+
+## Weighted final test
+
+Bai and Deng (2019) test the Phase 3 path with the weighted statistic of
+Cui et al. (1999), which combines the interim statistic and the statistic
+of the patients enrolled after the interim analysis with fixed weights.
+With the same endpoint at all analyses, the type I error rate of this test
+equals the level for every cutpoint, whereas that of the conventional test
+is below it.
+
+```{r}
+des_s <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                     n = c(100, 200, 600), cutpoint = 1.5)
+des_w <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                     n = c(100, 200, 600), cutpoint = 1.5,
+                     final_test = "chw")
+t1_s <- type1_2in1(des_s)
+t1_w <- type1_2in1(des_w)
+oc_s <- oc_2in1(des_s)
+oc_w <- oc_2in1(des_w)
+```
+
+The type I error rate is `r round(t1_w$type1, 4)` with the weighted test
+and `r round(t1_s$type1, 4)` with the conventional test, and the power is
+`r round(oc_w$power, 3)` and `r round(oc_s$power, 3)`. The weight of the
+interim statistic is `n[1] / n[2]` by default and can be set with
+`chw_weight`.
+
+## Sample size re-estimation
+
+`ssr_2in1()` specifies a rule that re-estimates the sample size of the
+Phase 3 path at the interim analysis; `oc_2in1()` then integrates over the
+interim statistic. In the CHW 2-in-1 design of Cui et al. (2019), the trial
+expands when the conditional power at the largest Phase 3 sample size
+reaches 0.4. The Phase 3 sample size is then the one that gives a
+conditional power of 0.9, between 200 and 1050 patients, when the
+conditional power at 270 patients exceeds 0.5, and 1050 patients
+otherwise. The design below is that of their Table 2 with an effect of
+0.3.
+
+```{r}
+des_c <- design_2in1(y = endpoint_continuous(delta = 0.3),
+                     n = c(160, 200, 1050), cutpoint = 0.794,
+                     final_test = "chw", chw_weight = 0.6,
+                     ssr = ssr_2in1("cui2019", p_switch = 0.5,
+                                    n_switch = 270))
+oc_c <- oc_2in1(des_c)
+```
+
+The power is `r round(oc_c$power, 3)` and the expected total sample size
+is `r round(oc_c$expected_n)`. After the interim analysis,
+`analyze_2in1()` gives the re-estimated sample size: with an interim
+statistic of 2, the Phase 3 path ends with
+`r round(analyze_2in1(des_c, z_x = 2)$n_final)` patients in total.
+
+In the flexible 2-in-1 design of Li et al. (2024), the interim decision is
+made on the objective response rate (X), and the Phase 3 path tests overall
+survival (Z) with a number of events re-estimated from an interim
+statistic of Z on 60 events, up to 330 events. With re-estimation the type
+I error rate can exceed the level when the cutpoint is low; `cmin_2in1()`
+finds the smallest cutpoint above which it does not.
+
+```{r}
+des_l <- design_2in1(y = endpoint_tte(hr = 0.55), z = endpoint_tte(hr = 0.617),
+                     x = endpoint_binary(p_trt = 0.25, p_ctl = 0.1),
+                     n = c(120, 118, 180), cutpoint = 2.206,
+                     stat_corr = c(xy = 0.7, xz = 0.5 * sqrt(60 / 180)),
+                     ssr = ssr_2in1("li2024", n_max = 330, n_interim = 60))
+cm <- cmin_2in1(des_l)
+```
+
+The smallest cutpoint is `r round(cm, 4)` on the standardized scale (the
+article gives -0.596).
+
+## General designs
+
+A design created by `design_kin1()` is a set of paths. Each path has a
+region of the decision statistics (an interval for each) and the test
+statistics with their boundaries; the trial takes the path whose region
+contains the observed decision statistics. `oc_2in1()` and `type1_2in1()`
+compute the probabilities from the multivariate normal distribution of the
+statistics, and `type1_2in1()` also reports the sufficient conditions on the
+correlations under which the type I error rate stays below a bound for any
+cutpoints.
+
+### Group sequential Phase 3
+
+In the design of Zhang et al. (2024), X and Y are statistics of a
+short-term endpoint on 100 and 200 patients, and the Phase 3 path tests
+overall survival at 300 and 400 events with cumulative levels 0.01 and
+0.025. `corr_2in1()` builds the correlations from the information of each
+statistic; the correlation of X with the first analysis of overall survival
+is given, and `fill = "product"` completes the others.
+
+```{r}
+b <- bound_2in1(info = c(300, 400), spending = c(0.01, 0.025))
+R_z <- corr_2in1(stats = data.frame(name = c("X", "Y", "Z1", "Z2"),
+                                    endpoint = c("A", "A", "B", "B"),
+                                    info = c(100, 200, 300, 400)),
+                 given = c(X.Z1 = 0.6 * sqrt(100 / 300)), fill = "product")
+des_z <- design_kin1(corr = R_z, paths = list(
+  phase2 = path_kin1(region = list(X = c(-Inf, 0.5)),
+                     tests = c(Y = qnorm(0.975)), n = 200),
+  phase3 = path_kin1(region = list(X = c(0.5, Inf)),
+                     tests = c(Z1 = b[1], Z2 = b[2]), n = 400)))
+t1_z <- type1_2in1(des_z)
+t1_z$condition
+```
+
+The boundaries are `r round(b[1], 3)` and `r round(b[2], 3)`. The maximum
+type I error rate over the mean of X is `r round(t1_z$max_type1, 4)`, and
+the projection condition (2.6) of Zhang et al. (2024)
+(row `nested`)
+`r if (t1_z$condition$holds[t1_z$condition$condition == "nested"]) "holds" else "does not hold"`,
+so the type I error rate does not exceed
+`r round(t1_z$condition$bound[t1_z$condition$condition == "nested"], 4)`
+for any cutpoint.
+
+### Two endpoints after expansion
+
+Fan et al. (2020) test two endpoints on the Phase 3 path, at the levels 0.02
+and 0.005, and the Phase 2 endpoint at 0.025. Their counterexample shows
+that the type I error rate can then exceed 0.025 even with nested
+correlations.
+
+```{r}
+s <- c("X", "Y", "Z1", "Z2")
+R_f <- matrix(c(1, 0.86, 0.86, 0.86,
+                0.86, 1, NA, NA,
+                0.86, NA, 1, 0.74,
+                0.86, NA, 0.74, 1), 4, dimnames = list(s, s))
+fan <- function(w_phase2) {
+  design_kin1(corr = R_f, paths = list(
+    phase2 = path_kin1(region = list(X = c(-Inf, 2.35)),
+                       tests = c(Y = w_phase2)),
+    phase3 = path_kin1(region = list(X = c(2.35, Inf)),
+                       tests = c(Z1 = qnorm(0.98), Z2 = qnorm(0.995)),
+                       hypothesis = c("H1", "H2"))))
+}
+t1_f <- type1_2in1(fan(qnorm(0.975)), shift = 0)
+t1_f2 <- type1_2in1(fan(qnorm(0.98)), shift = 0)
+```
+
+With the cutpoint 2.35, the type I error rate is `r round(t1_f$type1, 4)`.
+Fan et al. (2020) test the Phase 2 endpoint at the smaller of the two
+boundaries of the Phase 3 path instead; the type I error rate is then
+`r round(t1_f2$type1, 4)`, and their condition
+`r if (t1_f2$condition$holds[t1_f2$condition$condition == "fan"]) "holds" else "does not hold"`
+with the bound `r round(t1_f2$condition$bound[t1_f2$condition$condition == "fan"], 4)`
+for any cutpoint.
+
+### Decisions over time
+
+Chen et al. (2020) make the decision in steps: after each of the first
+$K - 1$ analyses of X, the trial either stops expanding and tests the
+current Y, or continues. With $K = 3$, the statistics X1 and X2 of X on 100
+and 200 patients decide among three paths that test Y on 100, 200 or 300
+patients. The patient-level correlation of the two endpoints is 0.6.
+
+```{r}
+R_k <- corr_2in1(stats = data.frame(name = c("X1", "X2", "Y1", "Y2", "Y3"),
+                                    endpoint = c("X", "X", "Y", "Y", "Y"),
+                                    info = c(100, 200, 100, 200, 300)),
+                 endpoint_corr = c(X.Y = 0.6))
+za <- qnorm(0.975)
+des_k <- design_kin1(corr = R_k, paths = list(
+  stop1 = path_kin1(region = list(X1 = c(-Inf, 0)), tests = c(Y1 = za)),
+  stop2 = path_kin1(region = list(X1 = c(0, Inf), X2 = c(-Inf, 0.5)),
+                    tests = c(Y2 = za)),
+  full = path_kin1(region = list(X1 = c(0, Inf), X2 = c(0.5, Inf)),
+                   tests = c(Y3 = za))))
+t1_k <- type1_2in1(des_k)
+```
+
+The maximum type I error rate over the means of X1 and X2 is
+`r round(t1_k$max_type1, 4)`. The condition of Chen et al. (2020,
+Section 2.1) for decisions over time (row `nested_over_time` of
+`t1_k$condition`)
+`r if (t1_k$condition$holds[t1_k$condition$condition == "nested_over_time"]) "holds" else "does not hold"`,
+so the type I error rate does not exceed the level for any cutpoints.
+
+## Graphical approach and selection
+
+### Two endpoints tested by a graph
+
+Jin and Zhang (2021) test progression-free survival (PFS) and overall
+survival (OS) on both paths: with Y1 and Y2 on the Phase 2 path and with Z1
+and Z2 on the Phase 3 path. The levels are allocated by the graph G1 of
+Bretz et al. (2009): each hypothesis starts with half of the level and
+passes it on when it is rejected. `paths_select()` builds the two paths
+from the decision statistic and the statistics of each path; with a graph,
+the boundaries are left to `design_kin1()`. The correlations below are
+those of scenario 1 of the article, and the means are for illustration.
+
+```{r}
+s <- c("X", "Y1", "Y2", "Z1", "Z2")
+R_j <- matrix(c(1, 0.8, 0.2, 0.6, 0.1,
+                0.8, 1, 0.3, 0.2, 0.1,
+                0.2, 0.3, 1, 0.1, 0.2,
+                0.6, 0.2, 0.1, 1, 0.3,
+                0.1, 0.1, 0.2, 0.3, 1), 5, dimnames = list(s, s))
+g1 <- graph_2in1(weights = c(PFS = 0.5, OS = 0.5),
+                 transitions = rbind(c(0, 1), c(1, 0)))
+des_j <- design_kin1(corr = R_j, graph = g1,
+                     mean = c(X = 1, Y1 = 2, Y2 = 1.5, Z1 = 3, Z2 = 2.5),
+                     paths = paths_select(arms = c(PFS = "X", OS = "X"),
+                                          cutpoint = 1.5,
+                                          phase2 = c("Y1", "Y2"),
+                                          phase3 = c("Z1", "Z2")))
+oc_j <- oc_2in1(des_j, method = "simulation", nsim = 10000, seed = 1)
+oc_j
+t1_j <- type1_2in1(des_j)
+```
+
+The probability of rejecting at least one hypothesis is
+`r round(oc_j$power, 3)`; the probabilities of rejecting PFS and OS need
+the simulation, because the boundaries of the graph change after a
+rejection. The familywise error rate is at most
+`r round(t1_j$max_type1, 4)` over the mean of X, below 0.025 as the
+condition `graph_hypotheses` guarantees. (For very small or large cutpoints
+it tends to the Bonferroni level of two statistics with correlation 0.3,
+not to 0.025 as stated in the text of the article.) At the end of the
+trial, `analyze_2in1()` applies the graph to the observed statistics:
+
+```{r}
+analyze_2in1(des_j, z_x = c(X = 1.8), z_final = c(Z1 = 2.3, Z2 = 2.1))
+```
+
+### Selection among treatment arms
+
+Jin and Zhang (2022) compare two treatment arms with a shared control and
+expand each arm whose Phase 2 statistic reaches the cutpoint, giving four
+paths. Within an arm, the correlation of X with Y is 0.5 and with Z 0.3
+(one of the settings of their Figure 3), and that of Y with Z is
+$\sqrt{120/358}$ (120 and 358 events). The article does not give the
+correlations between the arms; below they are half of those within an arm,
+as for a shared control group with equal allocation. The means are for
+illustration.
+
+```{r}
+p_s <- paths_select(arms = c(H1 = "X1", H2 = "X2"), cutpoint = 1,
+                    phase2 = c("Y1", "Y2"), phase3 = c("Z1", "Z2"))
+names(p_s)
+B <- matrix(c(1, 0.5, 0.3,
+              0.5, 1, sqrt(120 / 358),
+              0.3, sqrt(120 / 358), 1), 3)
+R_s <- kronecker(matrix(c(1, 0.5, 0.5, 1), 2), B)
+s <- c("X1", "Y1", "Z1", "X2", "Y2", "Z2")
+dimnames(R_s) <- list(s, s)
+g2 <- graph_2in1(weights = c(H1 = 0.5, H2 = 0.5),
+                 transitions = rbind(c(0, 1), c(1, 0)))
+des_s2 <- design_kin1(corr = R_s, paths = p_s, graph = g2,
+                      mean = c(X1 = 1.2, Y1 = 1.8, Z1 = 3,
+                               X2 = 0.4, Y2 = 0.6, Z2 = 1))
+oc_s2 <- oc_2in1(des_s2, method = "simulation", nsim = 10000, seed = 1)
+t1_s2 <- type1_2in1(des_s2)
+```
+
+With a larger effect in the first arm, H1 is rejected with probability
+`r round(oc_s2$hypotheses$reject[1], 3)` and H2 with probability
+`r round(oc_s2$hypotheses$reject[2], 3)`. The familywise error rate is at
+most `r round(t1_s2$max_type1, 4)` over the means of X1 and X2.
+
+## References
+
+Bai X, Deng Q (2019). Applying CHW method to 2-in-1 design: gain or lose?
+Journal of Biopharmaceutical Statistics, 29(4), 714-721.
+
+Bretz F, Maurer W, Brannath W, Posch M (2009). A graphical approach to
+sequentially rejective multiple test procedures. Statistics in Medicine,
+28(4), 586-604.
+
+Chen C, Anderson K, Mehrotra DV, Rubin EH, Tse A (2018). A 2-in-1 adaptive
+phase 2/3 design for expedited oncology drug development. Contemporary
+Clinical Trials, 64, 238-242.
+
+Chen C, Li W, Deng Q (2020). Extensions of the 2-in-1 adaptive design.
+Contemporary Clinical Trials, 95, 106053.
+
+Cui L, Hung HMJ, Wang SJ (1999). Modification of sample size in group
+sequential clinical trials. Biometrics, 55(3), 853-857.
+
+Cui L, Hung HMJ, Wang SJ (2019). Commentary on "Applying CHW method to
+2-in-1 design: gain or lose". Journal of Biopharmaceutical Statistics,
+29(4), 722-727.
+
+Deng Q, Bai X, Ting N (2018). Dynamic development paths for expanding a
+proof-of-concept study to explore dose range. Statistics in Medicine,
+37(22), 3244-3253.
+
+Fan L, Zhao J, Li W (2020). The extension of 2-in-1 adaptive phase 2/3
+designs and its application in oncology clinical trials. Contemporary
+Clinical Trials, 98, 106148.
+
+Jin M, Zhang P (2021). An adaptive seamless phase 2-3 design with multiple
+endpoints. Statistical Methods in Medical Research, 30(4), 1143-1151.
+
+Jin M, Zhang P (2022). A seamless adaptive 2-in-1 design expanding a phase
+2 trial for treatment or dose selection into a phase 3 trial. Statistics
+in Biopharmaceutical Research, 14(3), 334-341.
+
+Li R, Wu L, Liu R, Lin J (2024). Flexible seamless 2-in-1 design with
+sample size adaptation. Journal of Biopharmaceutical Statistics, 34(6),
+1007-1025.
+
+Zhang X, Jia H, Xing L, Chen C (2024). Application of group sequential
+methods to the 2-in-1 design and its extensions for interim monitoring.
+Statistics in Biopharmaceutical Research, 16(1), 130-139.

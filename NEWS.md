@@ -1,3 +1,44 @@
+# adaptive2in1 0.2.0
+
+* `design_2in1()` gains the weighted (CHW) final test with
+  `final_test = "chw"` and `chw_weight` (Bai and Deng, 2019), and sample
+  size re-estimation of the Phase 3 path with `ssr`, a rule created by
+  `ssr_2in1()`: the flexible 2-in-1 design of Li et al. (2024) and the CHW
+  2-in-1 design of Cui et al. (2019). `cmin_2in1()` gives the smallest
+  cutpoint for which the type I error rate under re-estimation does not
+  exceed the level (Li et al., 2024). `oc_2in1()`, `type1_2in1()`,
+  `analyze_2in1()` and `simulate_2in1()` (re-estimation for continuous and
+  binary endpoints) handle these designs; `estimate_2in1()`, `size_2in1()`
+  and the exact calculation for binary endpoints do not.
+* `design_kin1()` specifies a general design at the level of the test
+  statistics: a correlation matrix and a list of paths created by
+  `path_kin1()`, each with a region of the decision statistics and its
+  tests. It covers group sequential analyses (Zhang et al., 2024), several
+  endpoints after expansion (Fan et al., 2020) and decisions over time
+  (Chen et al., 2020). `corr_2in1()` builds the correlation matrix from the
+  information of each statistic, and `bound_2in1()` gives group sequential
+  boundaries from the spending functions of gsDesign (now imported).
+* `graph_2in1()` specifies a graph of a sequentially rejective multiple
+  test (Bretz et al., 2009), used with the argument `graph` of
+  `design_kin1()` (Jin and Zhang, 2021). `paths_select()` creates the paths
+  of the expansion of each treatment arm or endpoint (Jin and Zhang, 2022).
+* For general designs, `oc_2in1()` computes the operating characteristics
+  from the multivariate normal distribution or, with
+  `method = "simulation"`, by simulation of the test statistics (needed for
+  the rejection probabilities of single hypotheses with a graph).
+  `type1_2in1()` computes the type I error rate, its maximum over the means
+  of the decision statistics, and the sufficient conditions on the
+  correlations under which it stays below a bound for any cutpoints.
+  `analyze_2in1()` applies the decision and the tests, or the graph.
+* New reproduction scripts in `inst/reproduce/` (Deng et al., 2018; Bai and
+  Deng, 2019; Cui et al., 2019; Li et al., 2024; Fan et al., 2020) and
+  validation scripts in `inst/validation/` (sample size re-estimation and
+  the weighted test, the calculation engine of general designs, group
+  sequential boundaries, type I error rates of the designs of Chen et al.,
+  2020, Zhang et al., 2024, and Jin and Zhang, 2021, 2022, and the
+  graphical approach against graphicalMCP).
+* New vignette `vignette("extensions")` with an example from each article.
+
 # adaptive2in1 0.1.0
 
 * Initial version.

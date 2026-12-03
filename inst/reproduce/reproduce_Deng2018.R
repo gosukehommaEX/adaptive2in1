@@ -1,7 +1,7 @@
-# Reproduction of Deng, Wang, Chen and Chen (2018), Statistics in Medicine
-# 37:3245-3255 ("Go Fast" and "Go Slow" in a combined proof-of-concept and
-# dose-ranging trial): Table 1, Table 2 and the numbers in the text of
-# Sections 2.2 and 3.
+# Reproduction of Deng, Bai and Ting (2018), Statistics in Medicine
+# 37:3244-3253 (Dynamic development paths for expanding a proof-of-concept
+# study to explore dose range, doi:10.1002/sim.7840): Table 1, Table 2 and
+# the numbers in the text of Sections 2.2 and 3.
 #
 # Setting (Section 3): standardized effect 0.4 at the highest dose, unit
 # variance. The early signal of efficacy (ESOE) analysis uses n1 = 30

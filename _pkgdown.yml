@@ -8,6 +8,18 @@ reference:
       - endpoint_binary
       - endpoint_tte
       - design_2in1
+  - title: Weighted test and sample size re-estimation
+    contents:
+      - ssr_2in1
+      - cmin_2in1
+  - title: General designs
+    contents:
+      - design_kin1
+      - path_kin1
+      - paths_select
+      - corr_2in1
+      - bound_2in1
+      - graph_2in1
   - title: Operating characteristics
     contents:
       - oc_2in1

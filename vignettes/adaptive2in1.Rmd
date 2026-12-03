@@ -118,6 +118,13 @@ overestimate the effect; the conditional bias adjusted estimate
 `r round(est$estimate[4], 3)` is smaller than the naive estimate
 `r round(est$estimate[1], 3)`.
 
+## Extensions
+
+The weighted final test, sample size re-estimation, and general designs
+with group sequential analyses, several endpoints, decisions over time,
+selection among treatment arms and the graphical approach to multiple
+testing are described in `vignette("extensions")`.
+
 ## References
 
 Chen C, Anderson K, Mehrotra DV, Rubin EH, Tse A (2018). A 2-in-1 adaptive
