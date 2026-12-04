@@ -61,21 +61,15 @@ grid$maximum <- vapply(curves, function(t) t$max_type1, numeric(1))
 grid$condition <- vapply(curves, function(t) t$condition, logical(1))
 ```
 
-```{r chen-figure, fig.cap = "Type I error rate as a function of the standardized cutpoint of X (Chen et al., 2018, Figure 1)."}
-op <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
-for (xy in c(0.5, 0.7)) {
-  plot(NA, xlim = range(shift), ylim = c(0, 0.025),
-       xlab = "Standardized cutpoint for X", ylab = "Type I error rate",
-       main = bquote(rho[XY] == .(xy)))
-  for (k in which(grid$xy == xy)) {
-    lines(curves[[k]]$curve$shift, curves[[k]]$curve$type1,
-          lty = match(grid$xz[k], c(0.2, 0.3, 0.4)))
-  }
-  legend("bottomleft", lty = 1:3, bty = "n",
-         legend = c(expression(rho[XZ] == 0.2), expression(rho[XZ] == 0.3),
-                    expression(rho[XZ] == 0.4)))
-}
-par(op)
+`plot()` draws the curves; further results given after the first are
+drawn in the same plot.
+
+```{r chen-figure, fig.height = 3.5, fig.cap = "Type I error rate as a function of the standardized cutpoint of X (Chen et al., 2018, Figure 1)."}
+lab <- c("corr(X, Z) = 0.2", "corr(X, Z) = 0.3", "corr(X, Z) = 0.4")
+plot(curves[[1]], curves[[2]], curves[[3]], labels = lab) +
+  ggplot2::labs(title = "corr(X, Y) = 0.5")
+plot(curves[[4]], curves[[5]], curves[[6]], labels = lab) +
+  ggplot2::labs(title = "corr(X, Y) = 0.7")
 ```
 
 The type I error rate tends to the level 0.025 when the cutpoint is very
@@ -114,14 +108,9 @@ With $\rho_{XY} = 0.3$ and $\rho_{XZ} = 0.6$, the condition does not hold
 `r t1_viol$shift_at_max`. With both final analyses at the level 0.0125,
 the maximum is `r round(t1_bonf$max_type1, 4)`, below 0.025.
 
-```{r viol-figure, fig.cap = "Type I error rate when the correlation of X with Z exceeds that with Y."}
-plot(t1_viol$curve$shift, t1_viol$curve$type1, type = "l",
-     ylim = c(0, 0.035), xlab = "Standardized cutpoint for X",
-     ylab = "Type I error rate")
-lines(t1_bonf$curve$shift, t1_bonf$curve$type1, lty = 2)
-abline(h = 0.025, col = "grey")
-legend("bottomleft", lty = 1:2, bty = "n",
-       legend = c("Level 0.025 on each path", "Level 0.0125 on each path"))
+```{r viol-figure, fig.cap = "Type I error rate when the correlation of X with Z exceeds that with Y; the points mark the maxima."}
+plot(t1_viol, t1_bonf, labels = c("Level 0.025 on each path",
+                                  "Level 0.0125 on each path"))
 ```
 
 ## The same endpoint at all analyses
@@ -131,19 +120,18 @@ effect on X at zero, and the type I error rate is a single number for each
 cutpoint. Its correlations are determined by the sample sizes:
 $\rho_{XY} = \sqrt{n_1 / n_2}$ is larger than
 $\rho_{XZ} = \sqrt{n_1 / n_3}$, so the condition always holds.
+`scan_2in1()` evaluates the design for each cutpoint.
 
 ```{r}
 cut_z <- seq(-3, 4, by = 0.05)
-same <- vapply(cut_z, function(cc) {
-  type1_2in1(design_2in1(y = endpoint_continuous(delta = 0.3),
-                         n = c(100, 200, 600), cutpoint = cc))$type1
-}, numeric(1))
+scan_same <- scan_2in1(design_2in1(y = endpoint_continuous(delta = 0.3),
+                                   n = c(100, 200, 600), cutpoint = 0),
+                       cutpoint = cut_z)
+same <- scan_same$results$type1
 ```
 
-```{r same-figure, fig.cap = "Type I error rate with the same endpoint at all analyses (100, 200 and 600 patients)."}
-plot(cut_z, same, type = "l", ylim = c(0, 0.025),
-     xlab = "Cutpoint of the interim statistic", ylab = "Type I error rate")
-abline(h = 0.025, col = "grey")
+```{r same-figure, fig.height = 3, fig.cap = "Type I error rate with the same endpoint at all analyses (100, 200 and 600 patients)."}
+plot(scan_same, what = "type1")
 ```
 
 For 100 patients at the interim analysis, 200 in the Phase 2 trial and 600
@@ -164,20 +152,17 @@ the cutpoint changes.
 
 ```{r}
 cut_eff <- seq(-0.4, 1, by = 0.02)
-deng <- vapply(cut_eff, function(cc) {
-  type1_2in1(design_2in1(y = endpoint_continuous(delta = 0.4),
-                         n = c(60, 120, 200), cutpoint = cc,
-                         cutpoint_scale = "effect",
-                         alpha = c(0.15, 0.05)))$type1
-}, numeric(1))
+scan_deng <- scan_2in1(design_2in1(y = endpoint_continuous(delta = 0.4),
+                                   n = c(60, 120, 200), cutpoint = 0.4,
+                                   cutpoint_scale = "effect",
+                                   alpha = c(0.15, 0.05)),
+                       cutpoint = cut_eff)
+deng <- scan_deng$results$type1
 deng_04 <- deng[abs(cut_eff - 0.4) < 1e-8]
 ```
 
-```{r deng-figure, fig.cap = "Type I error rate with the levels 0.15 (Phase 2 path) and 0.05 (Phase 3 path)."}
-plot(cut_eff, deng, type = "l", ylim = c(0, 0.15),
-     xlab = "Cutpoint of the observed standardized effect",
-     ylab = "Type I error rate")
-abline(h = c(0.05, 0.15), col = "grey")
+```{r deng-figure, fig.height = 3, fig.cap = "Type I error rate with the levels 0.15 (Phase 2 path) and 0.05 (Phase 3 path) over the cutpoint of the observed standardized effect."}
+plot(scan_deng, what = "type1")
 ```
 
 The type I error rate rises from `r round(min(deng), 3)` for a low cutpoint

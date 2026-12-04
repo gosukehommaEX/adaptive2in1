@@ -50,6 +50,11 @@ the interim analysis and added in the Phase 2 part ($\pi_1 = \pi_2 = 0.3$,
 balanced allocation). In the package these are the totals 18, 36 and 60.
 Both final analyses use the one-sided level 0.025.
 
+`scan_2in1()` evaluates the design for a range of cutpoints. With
+`method = "exact"`, the cutpoints are by default all the values that the
+observed difference in proportions can take at the interim analysis, here
+$k/9$ for $k = -9, \ldots, 9$, as in Homma and Yoshida (2026).
+
 ```{r}
 tests <- c(chisq = "Chisq", fisher = "Fisher", fisher_midp = "Fisher-midP",
            zpool = "Z-pool", boschloo = "Boschloo")
@@ -57,43 +62,47 @@ case_a <- function(cutpoint, n = c(18, 36, 60)) {
   design_2in1(y = endpoint_binary(p_trt = 0.6, p_ctl = 0.2), n = n,
               cutpoint = cutpoint, cutpoint_scale = "effect")
 }
-cut_c <- seq(-1, 1, by = 0.05)
-size_c <- sapply(names(tests), function(tt) {
-  vapply(cut_c, function(cc) {
-    type1_2in1(case_a(cc), method = "exact", test = tt)$max_type1
-  }, numeric(1))
-})
-power_c <- sapply(names(tests), function(tt) {
-  vapply(cut_c, function(cc) {
-    oc_2in1(case_a(cc), method = "exact", test = tt)$power
-  }, numeric(1))
-})
+scan_a <- scan_2in1(case_a(0.4), method = "exact", test = names(tests))
+scan_a
 ```
 
-```{r size-figure, fig.cap = "Test size and power of each test over the cutpoint (Case A, balanced allocation; Homma and Yoshida, 2026, Figure 2)."}
-op <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
-cols <- c("black", "#D2522F", "#6E7787", "#1B6FA8", "#3A8E3A")
-matplot(cut_c, size_c, type = "s", lty = 1, col = cols, ylim = c(0, 0.035),
-        xlab = "Cutpoint C", ylab = "Test size", main = "Test size")
-abline(h = 0.025, lty = 2)
-legend("bottomleft", legend = tests, col = cols, lty = 1, bty = "n",
-       cex = 0.8)
-matplot(cut_c, power_c, type = "s", lty = 1, col = cols, ylim = c(0.6, 1),
-        xlab = "Cutpoint C", ylab = "Power", main = "Power")
-par(op)
+```{r size-figure, fig.height = 6, fig.cap = "Operating characteristics of each test over the cutpoint (Case A, balanced allocation; Homma and Yoshida, 2026, Figure 2)."}
+plot(scan_a)
 ```
 
-The curves are steps because only the observed differences in proportions
-that can occur with 9 patients per group change the decision. The test
-size of the Pearson chi-squared test exceeds 0.025 for most cutpoints (up
-to `r round(max(size_c[, "chisq"]), 4)`), and that of the Fisher mid-P test
-exceeds it slightly for the cutpoints at or below 0 (up to
-`r round(max(size_c[cut_c <= 0, "fisher_midp"]), 4)`). The Fisher, Z-pooled
-and Boschloo tests keep the test size at or below 0.025 for every cutpoint
-(largest values `r round(max(size_c[, "fisher"]), 4)`,
-`r round(max(size_c[, "zpool"]), 4)` and
-`r round(max(size_c[, "boschloo"]), 4)`), the Fisher test with the lowest
-power.
+```{r, include = FALSE}
+r_a <- scan_a$results
+size_a <- function(tt, keep = TRUE) max(r_a$type1[r_a$test == tt & keep])
+```
+
+The test size of the Pearson chi-squared test exceeds 0.025 for most
+cutpoints (up to `r round(size_a("chisq"), 4)`), and that of the Fisher
+mid-P test exceeds it slightly for the cutpoints at or below 0 (up to
+`r round(size_a("fisher_midp", r_a$cutpoint <= 0), 4)`). The Fisher,
+Z-pooled and Boschloo tests keep the test size at or below 0.025 for every
+cutpoint (largest values `r round(size_a("fisher"), 4)`,
+`r round(size_a("zpool"), 4)` and `r round(size_a("boschloo"), 4)`), the
+Fisher test with the lowest power.
+
+With only 9 patients per group at the interim analysis, the 19 cutpoints
+give visibly angular curves. With more patients the observed difference
+takes more values and the curves become smooth. Case C of Homma and
+Yoshida (2026) has response probabilities 0.6 and 0.4 and 150 patients per
+group in the Phase 3 trial, 45 of them at the interim analysis.
+
+```{r}
+case_c <- design_2in1(y = endpoint_binary(p_trt = 0.6, p_ctl = 0.4),
+                      n = c(90, 180, 300), cutpoint = 0.2,
+                      cutpoint_scale = "effect")
+scan_c <- scan_2in1(case_c, method = "exact", test = names(tests))
+```
+
+```{r case-c-figure, fig.cap = "Test size and power of each test over the cutpoint (Case C, balanced allocation)."}
+plot(scan_c, what = c("type1", "power"))
+```
+
+Here the observed difference takes
+`r length(unique(scan_c$results$cutpoint))` values.
 
 ## Normal approximation and exact calculation
 

@@ -58,6 +58,10 @@ est <- estimate_2in1(des, theta_x = 0.35, theta_final = 0.28)
 est
 ```
 
+```{r est-figure, fig.height = 3, fig.cap = "Estimates and 95% confidence intervals after the trial; the mean unbiased estimate has no interval."}
+plot(est)
+```
+
 The trial takes the `r res$path` path and the final test
 `r if (res$reject) "rejects" else "does not reject"` the null hypothesis
 (one-sided p-value `r sprintf("%.1e", res$p_value)`). The conditional bias
@@ -96,14 +100,24 @@ li_bias <- function(cc) {
 ```
 
 ```{r bias-figure, fig.cap = "Bias of the naive estimate over the cutpoint (true effect 0.3, 4000 simulated trials); the line is equation (4) of Li et al. (2021)."}
-matplot(cut_c, bias, pch = c(16, 2, 6), col = "black",
-        xlab = "Cutpoint c", ylab = "Bias of the naive estimate",
-        ylim = c(-0.2, 0.08))
-curve(li_bias(x), add = TRUE)
-abline(h = 0, col = "grey")
-legend("bottomright", pch = c(16, 2, 6), bty = "n",
-       legend = c("Overall", "Given the Phase 2 path",
-                  "Given the Phase 3 path"))
+library(ggplot2)
+grp <- c("Overall", "Given the Phase 2 path", "Given the Phase 3 path")
+bias_long <- data.frame(cutpoint = rep(cut_c, 3), bias = as.vector(bias),
+                        group = factor(rep(grp, each = length(cut_c)),
+                                       levels = grp))
+cut_fine <- seq(min(cut_c), max(cut_c), length.out = 201)
+ggplot(bias_long, aes(cutpoint, bias)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_line(data = data.frame(cutpoint = cut_fine,
+                              bias = li_bias(cut_fine)),
+            colour = "#1B2A49") +
+  geom_point(aes(colour = group, shape = group), size = 2.2) +
+  scale_colour_manual(values = c("#1B2A49", "#D2522F", "#6E7787"),
+                      name = NULL) +
+  scale_shape_manual(values = c(16, 17, 15), name = NULL) +
+  labs(x = "Cutpoint c", y = "Bias of the naive estimate") +
+  theme_bw() +
+  theme(legend.position = "bottom")
 ```
 
 The overall bias is negative and small, at most

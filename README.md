@@ -72,12 +72,14 @@ devtools::install_github("gosukehommaEX/adaptive2in1", build_vignettes = TRUE)
 | `oc_2in1()` | Operating characteristics (normal approximation, exact calculation for binary endpoints, or simulation) |
 | `type1_2in1()` | Type I error rate, including a nuisance effect on the interim endpoint or the common response probability (exact), and the conditions on the correlations for general designs |
 | `cutpoint_2in1()` | Cutpoint for a target probability of expansion |
+| `scan_2in1()` | Operating characteristics over a range of cutpoints (all attainable cutpoints for the exact calculation) |
 | `size_2in1()` | Sample sizes for a target power (normal approximation, or exact calculation for binary endpoints) |
 | `simulate_2in1()` | Patient-level simulation |
 | `fulldata_2in1()` | Interim decision with the full data strategy (intermediate and final endpoints) |
 | `bcr_2in1()` | Benefit-cost ratio and the cutpoint that maximizes it |
 | `analyze_2in1()` | Interim decision and final test, or the tests of the path taken |
 | `estimate_2in1()` | Point estimates and confidence intervals |
+| `plot()` | Plot methods (ggplot2) for the results of the functions above |
 
 ## Examples
 
@@ -87,7 +89,17 @@ des <- design_2in1(y = endpoint_continuous(delta = 0.3),
                    n = c(100, 200, 600), cutpoint = 1.5)
 oc_2in1(des)
 type1_2in1(des)
-estimate_2in1(des, theta_x = 0.35, theta_final = 0.28)
+est <- estimate_2in1(des, theta_x = 0.35, theta_final = 0.28)
+est
+plot(est)                     # estimates and confidence intervals
+plot(scan_2in1(des))          # curves over the standardized cutpoint
+
+# Binary endpoint: exact curves over all attainable cutpoints for two tests
+# (Case A of Homma and Yoshida, 2026)
+des_b <- design_2in1(y = endpoint_binary(p_trt = 0.6, p_ctl = 0.2),
+                     n = c(18, 36, 60), cutpoint = 0.4,
+                     cutpoint_scale = "effect")
+plot(scan_2in1(des_b, method = "exact", test = c("fisher", "boschloo")))
 
 # General design: group sequential Phase 3 path (Zhang et al., 2024)
 b <- bound_2in1(info = c(300, 400), spending = c(0.01, 0.025))
@@ -108,7 +120,9 @@ More examples are given in six vignettes: `vignette("adaptive2in1")`
 `vignette("binary")` (exact calculation for binary endpoints),
 `vignette("estimation")` (estimation after the trial),
 `vignette("extensions")` and `vignette("enrichment")` (one example for each
-article on the extensions).
+article on the extensions). The pkgdown site also has two articles that
+show the results of `inst/reproduce/` (with the curves of figures of the
+articles) and of `inst/validation/`.
 
 ## References
 

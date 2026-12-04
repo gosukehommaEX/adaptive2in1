@@ -127,6 +127,12 @@ is `r round(oc_c$expected_n)`. After the interim analysis,
 `analyze_2in1()` gives the re-estimated sample size: with an interim
 statistic of 2, the Phase 3 path ends with
 `r round(analyze_2in1(des_c, z_x = 2)$n_final)` patients in total.
+`plot()` draws the re-estimated sample size against the interim
+statistic.
+
+```{r cui-figure, fig.width = 7, fig.height = 3.5, fig.cap = "Phase 3 sample size re-estimated by the rule of Cui et al. (2019) against the interim statistic; the dotted line is the cutpoint."}
+plot(des_c)
+```
 
 In the flexible 2-in-1 design of Li et al. (2024), the interim decision is
 made on the objective response rate (X), and the Phase 3 path tests overall
@@ -254,6 +260,10 @@ Section 2.1) for decisions over time (row `nested_over_time` of
 `r if (t1_k$condition$holds[t1_k$condition$condition == "nested_over_time"]) "holds" else "does not hold"`,
 so the type I error rate does not exceed the level for any cutpoints.
 
+```{r time-figure, fig.width = 6, fig.height = 4.5, fig.cap = "Type I error rate over the means of X1 and X2 (decisions over time); the point marks the maximum."}
+plot(t1_k)
+```
+
 ## Graphical approach and selection
 
 ### Two endpoints tested by a graph
@@ -301,6 +311,13 @@ trial, `analyze_2in1()` applies the graph to the observed statistics:
 analyze_2in1(des_j, z_x = c(X = 1.8), z_final = c(Z1 = 2.3, Z2 = 2.1))
 ```
 
+`plot()` draws the graph, with the initial weights in the nodes and the
+fractions passed on after a rejection on the arrows.
+
+```{r graph-figure, fig.width = 5, fig.height = 3, fig.cap = "Graph G1 of Jin and Zhang (2021)."}
+plot(g1)
+```
+
 ### Selection among treatment arms
 
 Jin and Zhang (2022) compare two treatment arms with a shared control and
@@ -335,6 +352,12 @@ With a larger effect in the first arm, H1 is rejected with probability
 `r round(oc_s2$hypotheses$reject[1], 3)` and H2 with probability
 `r round(oc_s2$hypotheses$reject[2], 3)`. The familywise error rate is at
 most `r round(t1_s2$max_type1, 4)` over the means of X1 and X2.
+`plot()` shows the probability of each of the four paths and of rejecting
+at least one hypothesis on it.
+
+```{r select-figure, fig.width = 7, fig.height = 3.5, fig.cap = "Probability of each path and of rejecting on it (selection among two arms)."}
+plot(oc_s2)
+```
 
 ## References
 

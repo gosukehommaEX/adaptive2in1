@@ -26,6 +26,7 @@ reference:
       - oc_2in1
       - type1_2in1
       - cutpoint_2in1
+      - scan_2in1
       - size_2in1
       - simulate_2in1
       - fulldata_2in1
@@ -37,6 +38,9 @@ reference:
   - title: Print methods
     contents:
       - starts_with("print.")
+  - title: Plot methods
+    contents:
+      - starts_with("plot.")
 articles:
   - title: Basics
     navbar: Basics
@@ -49,3 +53,8 @@ articles:
     contents:
       - extensions
       - enrichment
+  - title: Reproduction and validation
+    navbar: Reproduction and validation
+    contents:
+      - articles/reproduction
+      - articles/validation

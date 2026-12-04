@@ -16,6 +16,10 @@
 # are also compared with those of the definition (PASS when no cell
 # differs), and the cells where the original differs are reported (INFO).
 #
+# scan_2in1(method = "exact") is compared at all cutpoints (all values of
+# the observed risk difference) with power.2in1.binary() and
+# test.size.2in1.binary() with cutpoint = NA, under the same rules.
+#
 # Requires the adaptive2in1binary package (Rpackage/adaptive2in1binary):
 #   devtools::install("../adaptive2in1binary")   # once
 # Run from the package root after devtools::load_all():
@@ -238,6 +242,82 @@ for (k in seq_len(nrow(size_scen))) {
     }
     for (q in seq_along(pkg)) {
       add_row(lab, tst, names(pkg)[q], ref[q], pkg[[q]], def[q], verdict[q])
+    }
+  }
+}
+
+# All cutpoints: scan_2in1(method = "exact") against power.2in1.binary()
+# and test.size.2in1.binary() with cutpoint = NA, for Case A of Homma and
+# Yoshida (2026) (p1 = 0.6, p2 = 0.2, total maximum sample size 60,
+# pi1 = pi2 = 0.3) with r = 1 and r = 2. One row per quantity and test,
+# with the values at the cutpoint of the largest absolute difference.
+scan_scen <- data.frame(name = c("scan_caseA_r1", "scan_caseA_r2"),
+                        N11 = c(9, 12), N21 = c(9, 6), N12 = c(9, 12),
+                        N22 = c(9, 6), N13 = c(21, 28), N23 = c(21, 14))
+for (k in seq_len(nrow(scan_scen))) {
+  s <- scan_scen[k, ]
+  n1 <- c(s$N11, s$N11 + s$N12, s$N11 + s$N13)
+  n2 <- c(s$N21, s$N21 + s$N22, s$N21 + s$N23)
+  des <- design_2in1(y = endpoint_binary(p_trt = 0.6, p_ctl = 0.2),
+                     n = n1 + n2, cutpoint = 0.4, cutpoint_scale = "effect",
+                     allocation = s$N11 / (s$N11 + s$N21))
+  sc <- scan_2in1(des, method = "exact", test = names(tests))$results
+  orig <- as.data.frame(adaptive2in1binary::power.2in1.binary(
+    0.6, 0.2, s$N11, s$N21, s$N12, s$N22, s$N13, s$N23, NA, 0.025, 0.025))
+  orig_size <- as.data.frame(adaptive2in1binary::test.size.2in1.binary(
+    s$N11, s$N21, s$N12, s$N22, s$N13, s$N23, NA, 0.025, 0.025))
+  key <- function(v) sprintf("%.10f", v)
+  same_cut <- setequal(key(sc$cutpoint), key(orig$cutpoint))
+  if (TAMPER) same_cut <- FALSE
+  add_row(s$name, "all", "cutpoints: same set as cutpoint = NA",
+          length(unique(key(orig$cutpoint))),
+          length(unique(key(sc$cutpoint))), NA_real_,
+          if (same_cut) "PASS" else "FAIL")
+  for (tst in names(tests)) {
+    p <- sc[sc$test == tst, ]
+    o <- orig[as.character(orig$Test) == tests[[tst]], ]
+    o <- o[match(key(p$cutpoint), key(o$cutpoint)), ]
+    os <- orig_size[as.character(orig_size$Test) == tests[[tst]], ]
+    os <- os[match(key(p$cutpoint), key(os$cutpoint)), ]
+    pkg <- cbind(prob_expand = p$prob_expand,
+                 power_phase2 = p$power_phase2,
+                 power_phase3 = p$power_phase3, power = p$power,
+                 expected_n = p$expected_n, test_size = p$type1)
+    ref <- cbind(o$Go.prob, o$Power.2, o$Power.3, o$Power.Total, o$ESS,
+                 os$Test.size)
+    if (TAMPER) pkg <- pkg + 1e-6
+    diff <- abs(pkg - ref)
+    for (q in seq_len(ncol(pkg))) {
+      verdict <- if (all(diff[, q] <= 1e-10)) "PASS" else "FAIL"
+      i_max <- which.max(diff[, q])
+      def <- NA_real_
+      if (verdict == "FAIL" && tst %in% c("zpool", "boschloo")) {
+        # Independent values at the cutpoints where the original differs
+        R2 <- rr_definition(s$N11 + s$N12, s$N21 + s$N22, 0.025, tst)
+        R3 <- rr_definition(s$N11 + s$N13, s$N21 + s$N23, 0.025, tst)
+        bad <- which(diff[, q] > 1e-10)
+        dv <- vapply(bad, function(i) {
+          args <- list(N11 = s$N11, N21 = s$N21, N12 = s$N12, N22 = s$N22,
+                       N13 = s$N13, N23 = s$N23, cutpoint = p$cutpoint[i],
+                       R2 = R2, R3 = R3)
+          if (q == 6) {
+            max(vapply(seq(0, 1, length.out = 100), function(pp) {
+              do.call(oc_reference,
+                      c(list(p1 = pp, p2 = pp), args))[["power"]]
+            }, numeric(1)))
+          } else {
+            do.call(oc_reference, c(list(p1 = 0.6, p2 = 0.2), args))[[q]]
+          }
+        }, numeric(1))
+        def <- dv[bad == i_max]
+        if (tie_registered && all(abs(pkg[bad, q] - dv) <= 1e-10)) {
+          verdict <- "EXPLAINED"
+        }
+      }
+      add_row(s$name, tst,
+              sprintf("%s at cutpoint %.4f (largest difference of %d)",
+                      colnames(pkg)[q], p$cutpoint[i_max], nrow(pkg)),
+              ref[i_max, q], pkg[i_max, q], def, verdict)
     }
   }
 }

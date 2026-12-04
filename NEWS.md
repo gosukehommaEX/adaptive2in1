@@ -1,3 +1,33 @@
+# adaptive2in1 0.4.0
+
+* `scan_2in1()` evaluates the probability of expansion, the power, the
+  expected sample size and the type I error rate of a 2-in-1 design over a
+  range of cutpoints. With `method = "exact"` (binary endpoints), the
+  default cutpoints are all values of the observed difference in
+  proportions at the interim analysis, as in Homma and Yoshida (2026), and
+  the conditional rejection probabilities are computed once for all
+  cutpoints; several tests can be compared.
+* `plot()` methods, built with ggplot2 (now in Imports), for the objects
+  created by `type1_2in1()` (several objects can be drawn together),
+  `scan_2in1()`, `oc_2in1()`, `estimate_2in1()`, `design_2in1()`,
+  `bcr_2in1()`, `fulldata_2in1()` (a ROC curve when the null design is
+  given) and `graph_2in1()`, and for the operating characteristics and
+  type I error rates of designs created by `design_kin1()`. They return
+  ggplot objects.
+* New `print()` methods for `scan_2in1()` and `path_kin1()`.
+* The vignettes draw their figures with the new methods;
+  `vignette("enrichment")` adds the ROC curve of the full data strategy
+  (Bai and Deng, 2023).
+* `inst/reproduce/reproduce_figures.R` computes the curves of figures of
+  Chen et al. (2018), Deng et al. (2018), Bai and Deng (2019), Fan et al.
+  (2020), Homma and Yoshida (2026), Bai and Deng (2023) and Bai et al.
+  (2024). The pkgdown site has two new articles, "Reproduction of
+  published results" and "Validation by independent routes", which show
+  the results of the reproduction and validation scripts; they are not
+  installed as vignettes.
+* `validate_binary_exact.R` also compares `scan_2in1()` with
+  adaptive2in1binary at all cutpoints.
+
 # adaptive2in1 0.3.0
 
 * `paths_enrich()` creates the four paths of a 2-in-1 design with

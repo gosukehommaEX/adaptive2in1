@@ -1,0 +1,244 @@
+---
+title: "Validation by independent routes"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      fig.width = 7, fig.height = 4)
+library(ggplot2)
+# Results of the scripts in inst/validation, read from the source tree of
+# the package (or from the installed package)
+inst_dir <- function(...) {
+  p <- file.path("..", "..", "inst", ...)
+  if (file.exists(p)) p else system.file(..., package = "adaptive2in1")
+}
+read_res <- function(...) utils::read.csv(inst_dir(...))
+cols <- c("#1B2A49", "#D2522F", "#6E7787", "#1B6FA8", "#3A8E3A", "#8E5BA8")
+theme_set(theme_bw() + theme(legend.position = "bottom"))
+```
+
+The scripts in `inst/validation` compare the results of the package with
+results obtained by a different route: numerical integration against
+simulation, the package against the original implementation of a method,
+or against an independent implementation written for the check (in R
+without the package, or in Python). The reproduction of the published
+numbers is in the article "Reproduction of published results". This
+article reads the results of the scripts (`inst/validation/results/`); it
+does not compute anything itself. Each comparison has one of four
+verdicts:
+
+- **PASS**: the two routes agree within the tolerance of the script (see
+  the table below).
+- **EXPLAINED**: they do not agree, for a reason registered in
+  `inst/validation/explained.csv`, and the package agrees with the
+  independent reference value given there.
+- **INFO**: reported for information, for example the normal
+  approximation against the exact calculation, values read from figures,
+  or a finding on a published figure.
+- **FAIL**: any other disagreement.
+
+Each script also has a switch `TAMPER` that perturbs the values of the
+package; the comparisons must then fail, which shows that they are not
+vacuous.
+
+## Summary
+
+```{r}
+scripts <- data.frame(
+  key = c("oc_simulation", "binary_exact", "binary_normal_exact",
+          "type1_condition", "estimators", "ssr_chw", "kin1_engine",
+          "kin1_type1", "gs_bounds", "graph", "bcr", "fulldata", "enrich",
+          "kin1_ssr"),
+  what = c(
+    "oc_2in1(), normal theory",
+    "Exact calculation for binary endpoints (oc_2in1(), type1_2in1(), size_2in1(), scan_2in1())",
+    "Exact calculation for a binary endpoint",
+    "type1_2in1()",
+    "estimate_2in1()",
+    "Weighted (CHW) test and sample size re-estimation",
+    "Multivariate normal engine of design_kin1()",
+    "Type I error rate of design_kin1() designs",
+    "bound_2in1()",
+    "graph_2in1() and the rejections of analyze_2in1()",
+    "bcr_2in1()",
+    "fulldata_2in1()",
+    "paths_enrich() and corr_2in1()",
+    "Re-estimation in design_kin1() paths"),
+  route = c(
+    "Patient-level simulation (simulate_2in1())",
+    "adaptive2in1binary (original implementation); brute-force enumeration of the p-values in the script",
+    "Patient-level simulation; normal approximation (INFO)",
+    "Statement of Chen et al. (2018): at most alpha when rho_XY >= rho_XZ",
+    "Patient-level simulation; equation (4) of Li et al. (2021)",
+    "Patient-level simulation; statistic-level simulation written from the articles",
+    "Statistic-level simulation written in the script; closed test written from its definition; mvtnorm",
+    "Statements and figures of Chen et al. (2020), Zhang et al. (2024), Jin and Zhang (2021, 2022); closed forms",
+    "Recursive numerical integration written in the script; crossing probabilities by mvtnorm",
+    "Closed forms; Algorithm 1 of Bretz et al. (2009) written in the script; graphicalMCP",
+    "Independent Python implementation (scipy)",
+    "Independent Python simulation; normal theory when no patient is in the pipeline",
+    "Equations (2) to (4) of Wu and Lin (2024); simulation; statements of Wu and Lin (2024) and Chen et al. (2023)",
+    "design_2in1() with ssr_2in1(\"li2024\"); simulation; Python quadrature for Tian et al. (2025)"),
+  tol = c("4 MC SE", "1e-10", "4 MC SE", "1e-9", "4 MC SE",
+          "4 MC SE; properties 1e-8", "4 MC SE; properties 1e-8",
+          "Statement on the grid of the figure; closed forms 1e-10",
+          "1e-6", "1e-12", "1e-9 (relative 1e-6); optimum 1e-5",
+          "4 SE", "1e-12; 4 MC SE; 1e-9", "1e-8; 4 MC SE; 1e-9"))
+res <- lapply(scripts$key, function(k) {
+  read_res("validation", "results", paste0("validate_", k, ".csv"))
+})
+names(res) <- scripts$key
+verdicts <- c("PASS", "EXPLAINED", "INFO", "FAIL")
+cnt <- t(vapply(res, function(r) {
+  as.vector(table(factor(r$verdict, levels = verdicts)))
+}, numeric(4)))
+colnames(cnt) <- verdicts
+tot <- colSums(cnt)
+summ <- data.frame(Script = sprintf("`validate_%s.R`", scripts$key),
+                   Compared = scripts$what, With = scripts$route,
+                   Tolerance = scripts$tol, cnt, Total = rowSums(cnt),
+                   check.names = FALSE)
+knitr::kable(rbind(summ, data.frame(Script = "Total", Compared = "",
+                                    With = "", Tolerance = "", t(tot),
+                                    Total = sum(tot), check.names = FALSE)),
+             row.names = FALSE)
+```
+
+MC SE: Monte Carlo standard error. Of the `r sum(tot)` comparisons,
+`r tot[["PASS"]]` agree (PASS), `r tot[["EXPLAINED"]]` differ for
+registered reasons (EXPLAINED), `r tot[["INFO"]]` are given for
+information, and `r tot[["FAIL"]]` fail.
+
+## Simulation-based comparisons
+
+For the comparisons with a simulation, the difference between the two
+routes divided by its Monte Carlo standard error should look like draws
+from the standard normal distribution: about 95% within $\pm 2$, and all
+within the bound $\pm 4$ of the verdict. The EXPLAINED items are differences
+from the normal theory that are expected (see below); there the simulation
+agrees with the registered reference value.
+
+```{r z-figure, fig.height = 3.5}
+sim_keys <- c(oc_simulation = "oc_simulation",
+              binary_normal_exact = "binary_normal_exact",
+              estimators = "estimators", ssr_chw = "ssr_chw",
+              kin1_engine = "kin1_engine")
+z <- do.call(rbind, lapply(sim_keys, function(k) {
+  r <- res[[k]]
+  ok <- is.finite(r$mc_se) & r$mc_se > 0 & r$verdict != "INFO"
+  data.frame(script = sprintf("validate_%s.R", k),
+             z = r$difference[ok] / r$mc_se[ok], verdict = r$verdict[ok])
+}))
+z$script <- factor(z$script, levels = rev(unique(z$script)))
+z$verdict <- factor(z$verdict, levels = c("PASS", "EXPLAINED"))
+set.seed(1)
+ggplot(z, aes(z, script, colour = verdict, shape = verdict)) +
+  geom_vline(xintercept = c(-4, 4), linetype = "dashed", colour = "grey50") +
+  geom_vline(xintercept = c(-2, 2), linetype = "dotted", colour = "grey50") +
+  geom_jitter(width = 0, height = 0.2, size = 1.6, alpha = 0.8) +
+  scale_colour_manual(values = cols[1:2], name = NULL, drop = FALSE) +
+  scale_shape_manual(values = c(16, 17), name = NULL, drop = FALSE) +
+  labs(x = "Difference / Monte Carlo standard error", y = NULL)
+```
+
+```{r}
+zp <- z$z[z$verdict == "PASS"]
+```
+
+Of the `r length(zp)` PASS comparisons, `r sprintf("%.0f%%", 100 * mean(abs(zp) <= 2))`
+are within $\pm 2$ and the largest absolute value is
+`r sprintf("%.2f", max(abs(zp)))`.
+
+## Type I error condition of Chen et al. (2018)
+
+Largest type I error rate over the mean of X (cutpoint 0 on a grid of
+shifts from $-4$ to $4$), with 100, 200 and 400 patients at the three
+analyses. Chen et al. (2018) state that it does not exceed $\alpha = 0.025$
+when $\rho_{XY} \ge \rho_{XZ}$ (the diagonal and the cells above it: PASS);
+in the cells below the diagonal the statement makes no claim (INFO), and
+the inflation there is checked as one more item.
+
+```{r type1-condition, fig.width = 5, fig.height = 4.2}
+tc <- res$type1_condition
+tc <- tc[!is.na(tc$rho_xy), ]
+ggplot(tc, aes(factor(rho_xz), factor(rho_xy), fill = max_type1)) +
+  geom_tile(colour = "white") +
+  geom_text(aes(label = sprintf("%.4f", max_type1),
+                colour = max_type1 > 0.037), size = 3) +
+  scale_fill_gradient(low = "#F4F1EA", high = "#D2522F",
+                      name = "Largest type I\nerror rate") +
+  scale_colour_manual(values = c(`FALSE` = "#1B2A49", `TRUE` = "white"),
+                      guide = "none") +
+  labs(x = expression(rho[XZ]), y = expression(rho[XY])) +
+  theme(legend.position = "right")
+```
+
+## Reasons of the EXPLAINED verdicts
+
+```{r}
+ex <- read_res("validation", "explained.csv")
+ex <- ex[grepl("^validate_", ex$script), ]
+knitr::kable(ex[c("script", "item", "reason", "evidence")],
+             row.names = FALSE,
+             col.names = c("Script", "Item", "Reason", "Evidence"))
+```
+
+The registered item of `validate_binary_exact.R` covers all
+`r cnt["binary_exact", "EXPLAINED"]` EXPLAINED comparisons of that script.
+
+## Results by script
+
+Each table lists the comparisons of one script as written to
+`inst/validation/results/`. Click on a script to open its table.
+
+```{r, results = "asis"}
+for (k in scripts$key) {
+  r <- res[[k]]
+  num <- vapply(r, is.double, TRUE)
+  r[num] <- lapply(r[num], function(v) signif(v, 6))
+  cat(sprintf("<details><summary>`validate_%s.R` (%d comparisons)</summary>\n\n",
+              k, nrow(r)))
+  cat(knitr::kable(r, format = "html", row.names = FALSE), sep = "\n")
+  cat("\n</details>\n\n")
+}
+```
+
+## References
+
+Bretz F, Maurer W, Brannath W, Posch M (2009). A graphical approach to
+sequentially rejective multiple test procedures. Statistics in Medicine,
+28(4), 586-604.
+
+Chen C, Anderson K, Mehrotra DV, Rubin EH, Tse A (2018). A 2-in-1 adaptive
+phase 2/3 design for expedited oncology drug development. Contemporary
+Clinical Trials, 64, 238-242.
+
+Chen C, Li W, Deng Q (2020). Extensions of the 2-in-1 adaptive design.
+Contemporary Clinical Trials, 95, 106053.
+
+Chen C, Sun L, Zhang X (2023). A promising biomarker adaptive Phase 2/3
+design - Explained and expanded. Contemporary Clinical Trials
+Communications, 36, 101229.
+
+Jin M, Zhang P (2021). An adaptive seamless phase 2-3 design with multiple
+endpoints. Statistical Methods in Medical Research, 30(4), 1143-1151.
+
+Jin M, Zhang P (2022). A seamless adaptive 2-in-1 design expanding a phase
+2 trial for treatment or dose selection into a phase 3 trial. Statistics
+in Biopharmaceutical Research, 14(3), 334-341.
+
+Li W, Bai X, Deng Q, Liu F, Chen C (2021). Estimation of treatment effect in
+2-in-1 adaptive design and some of its extensions. Statistics in Medicine,
+40, 2556-2577.
+
+Tian Z, Wu L, Liu R, Lin J (2025). A flexible seamless phase 2/3 design
+with biomarker-driven subgroup enrichment and sample size re-estimation.
+Pharmaceutical Statistics, 24, e70026.
+
+Wu L, Lin J (2024). An adaptive seamless 2-in-1 design with
+biomarker-driven subgroup enrichment. Journal of Biopharmaceutical
+Statistics, doi:10.1080/10543406.2024.2341683.
+
+Zhang X, Jia H, Xing L, Chen C (2024). Application of group sequential
+methods to the 2-in-1 design and its extensions for interim monitoring.
+Statistics in Biopharmaceutical Research, 16(1), 130-139.

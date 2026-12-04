@@ -1,0 +1,669 @@
+---
+title: "Reproduction of published results"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      fig.width = 7, fig.height = 4)
+library(ggplot2)
+# Results of the scripts in inst/reproduce, read from the source tree of
+# the package (or from the installed package)
+inst_dir <- function(...) {
+  p <- file.path("..", "..", "inst", ...)
+  if (file.exists(p)) p else system.file(..., package = "adaptive2in1")
+}
+read_res <- function(...) utils::read.csv(inst_dir(...))
+fig_csv <- function(name) read_res("reproduce", "results", "figures",
+                                   paste0(name, ".csv"))
+cols <- c("#1B2A49", "#D2522F", "#6E7787", "#1B6FA8", "#3A8E3A", "#8E5BA8")
+ltys <- c("solid", "dotted", "dashed", "dotdash", "longdash", "twodash")
+theme_set(theme_bw() + theme(legend.position = "bottom"))
+f4 <- function(x) formatC(x, format = "f", digits = 4)
+```
+
+The scripts in `inst/reproduce` recompute the numbers of the tables and the
+text of the articles on the 2-in-1 design with the functions of the
+package, and `inst/reproduce/reproduce_figures.R` computes the curves of
+their figures. This article reads their results; it does not compute
+anything itself. Each published number is compared with the value of the
+package:
+
+- **PASS**: the two agree within half a unit of the last published digit
+  (plus four Monte Carlo standard errors when the article reports a
+  simulation), or a statement of the article holds for the package values.
+- **EXPLAINED**: they do not agree, for a reason registered in
+  `inst/validation/explained.csv`, and the package agrees with an
+  independent reference value given there.
+- **INFO**: the article does not give enough detail for a strict comparison
+  (for example, a simulation with an unstated number of trials, or a value
+  read from a figure).
+- **FAIL**: any other disagreement.
+
+The figures of the articles themselves are not shown here; each section
+names the figure and draws the curves computed by the package, with the
+values given by the article for comparison.
+
+## Summary
+
+```{r}
+papers <- c(Chen2018 = "Chen et al. (2018)", Deng2018 = "Deng et al. (2018)",
+            Bai2019 = "Bai and Deng (2019)", Cui2019 = "Cui et al. (2019)",
+            Fan2020 = "Fan et al. (2020)", Sun2020 = "Sun et al. (2020)",
+            Li2021 = "Li et al. (2021)", Bai2023 = "Bai and Deng (2023)",
+            Bai2024 = "Bai et al. (2024)", Li2024JBS = "Li et al. (2024)",
+            Wu2024 = "Wu and Lin (2024)", Tian2025 = "Tian et al. (2025)",
+            Homma2026 = "Homma and Yoshida (2026)")
+res <- lapply(names(papers), function(k) {
+  read_res("reproduce", "results", paste0("reproduce_", k, ".csv"))
+})
+names(res) <- names(papers)
+verdicts <- c("PASS", "EXPLAINED", "INFO", "FAIL")
+summ <- do.call(rbind, lapply(names(papers), function(k) {
+  v <- factor(res[[k]]$verdict, levels = verdicts)
+  data.frame(Article = papers[[k]],
+             Script = sprintf("`reproduce_%s.R`", k),
+             t(as.vector(table(v))), Total = length(v))
+}))
+names(summ)[3:6] <- verdicts
+tot <- colSums(summ[verdicts])
+knitr::kable(rbind(summ, data.frame(Article = "Total", Script = "",
+                                    t(tot), Total = sum(tot),
+                                    check.names = FALSE)),
+             row.names = FALSE)
+```
+
+Of the `r sum(tot)` published numbers and statements, `r tot[["PASS"]]`
+are reproduced (PASS), `r tot[["EXPLAINED"]]` differ for registered
+reasons (EXPLAINED), `r tot[["INFO"]]` are given for information, and
+`r tot[["FAIL"]]` fail. The results of Chen et al. (2020), Zhang et al.
+(2024), Jin and Zhang (2021, 2022) and Chen et al. (2023) are checked
+against the statements of these articles in the validation scripts (see
+the article "Validation by independent routes").
+
+## Reasons of the EXPLAINED verdicts
+
+```{r}
+ex <- read_res("validation", "explained.csv")
+ex <- ex[grepl("^reproduce_", ex$script), ]
+ex$Article <- papers[sub("^reproduce_(.*)\\.R$", "\\1", ex$script)]
+knitr::kable(ex[c("Article", "item", "reason")], row.names = FALSE,
+             col.names = c("Article", "Item", "Reason"))
+```
+
+## Results by article
+
+Each table lists the published value, the value of the package, their
+difference and the verdict. Click on an article to open its table.
+
+```{r, results = "asis"}
+for (k in names(papers)) {
+  r <- res[[k]]
+  num <- intersect(c("published", "package", "difference"), names(r))
+  r[num] <- lapply(r[num], function(v) signif(v, 6))
+  cat(sprintf("<details><summary>%s (%d items)</summary>\n\n", papers[[k]],
+              nrow(r)))
+  cat(knitr::kable(r[c("item", num, "verdict")], format = "html",
+                   row.names = FALSE,
+                   col.names = c("Item", "Published", "Package",
+                                 "Difference", "Verdict")),
+      sep = "\n")
+  cat("\n</details>\n\n")
+}
+```
+
+## Figures
+
+### Chen et al. (2018), Figure 1
+
+Type I error rate against the standardized cutpoint of X (the cutpoint
+minus the mean of X), for the correlations of X with Y and Z of the legend
+of the figure and the critical value 1.96.
+
+```{r chen-fig}
+d <- fig_csv("Chen2018_fig1")
+d$panel <- sprintf("corr(X, Y) = %.1f", d$rho_xy)
+d$curve <- sprintf("corr(X, Z) = %.1f", d$rho_xz)
+ggplot(d, aes(shift, type1, colour = curve, linetype = curve)) +
+  geom_hline(yintercept = 0.025, linetype = "dashed", colour = "grey50") +
+  geom_line(linewidth = 0.7) + facet_wrap(vars(panel)) +
+  scale_colour_manual(values = cols[1:3], name = NULL) +
+  scale_linetype_manual(values = ltys[1:3], name = NULL) +
+  labs(x = "Standardized cutpoint for X", y = "Type I error rate")
+```
+
+The minima read from the figure by eye (INFO):
+
+```{r}
+rd <- fig_csv("figures_read")
+rd <- rd[rd$figure == "Chen2018_fig1", ]
+knitr::kable(data.frame(rd$item, rd$read, f4(rd$package),
+                        f4(rd$package - rd$read)),
+             col.names = c("Item", "Read", "Package", "Difference"))
+```
+
+### Deng et al. (2018), Figures 4, 5 and 6
+
+Probabilities of the paths (Figure 4) and expected sample sizes (Figure 5)
+against the cutoff of the observed standardized effect, under the null
+hypothesis (effect 0) and the alternative hypothesis (effect 0.4). The
+points are the values of Table 2 of the article at the cutoffs 0 to 0.5.
+
+```{r deng-data}
+d <- fig_csv("Deng2018_fig4_5")
+d <- d[d$n1 == 30, ]
+q <- c(prob_go_fast = "Prob(Go Fast)",
+       prob_go_fast_succeed = "Prob(Go Fast and succeed)",
+       prob_go_slow = "Prob(Go Slow)",
+       prob_go_slow_succeed = "Prob(Go Slow and succeed)",
+       prob_continue = "Prob(continue development)",
+       ess1 = "ESS1", ess2 = "ESS2")
+long <- do.call(rbind, lapply(names(q), function(v) {
+  data.frame(hyp = ifelse(d$delta == 0, "Ho (effect 0)", "Ha (effect 0.4)"),
+             cutoff = d$cutoff, quantity = q[[v]], value = d[[v]])
+}))
+long$hyp <- factor(long$hyp, levels = c("Ho (effect 0)", "Ha (effect 0.4)"))
+# Published values of Table 2 (reproduce_Deng2018.R)
+t2 <- res$Deng2018
+t2 <- t2[grepl("^Table 2, delta = (0|0.4), delta_c = [0-9.]+, ", t2$item), ]
+t2$delta <- as.numeric(sub("^Table 2, delta = ([0-9.]+),.*", "\\1",
+                           t2$item))
+t2$cutoff <- as.numeric(sub(".*delta_c = ([0-9.]+),.*", "\\1", t2$item))
+t2$quantity <- sub(".*delta_c = [0-9.]+, ", "", t2$item)
+t2$hyp <- factor(ifelse(t2$delta == 0, "Ho (effect 0)", "Ha (effect 0.4)"),
+                 levels = levels(long$hyp))
+names(t2)[names(t2) == "published"] <- "value"
+plot_deng <- function(qs) {
+  l <- long[long$quantity %in% qs, ]
+  p <- t2[t2$quantity %in% qs, ]
+  l$quantity <- factor(l$quantity, levels = qs)
+  p$quantity <- factor(p$quantity, levels = qs)
+  ggplot(l, aes(cutoff, value, colour = quantity, linetype = quantity)) +
+    geom_line(linewidth = 0.7) +
+    geom_point(data = p, aes(shape = quantity), size = 2,
+               show.legend = FALSE) +
+    facet_wrap(vars(hyp)) +
+    scale_colour_manual(values = cols[seq_along(qs)], name = NULL) +
+    scale_linetype_manual(values = ltys[seq_along(qs)], name = NULL) +
+    labs(x = "Cutoff for the observed standardized treatment effect",
+         y = NULL) +
+    guides(colour = guide_legend(nrow = 2))
+}
+```
+
+```{r deng-fig4, fig.height = 4.5}
+plot_deng(unname(q[1:5])) + labs(y = "Probability")
+```
+
+```{r deng-fig5}
+plot_deng(c("ESS1", "ESS2")) + labs(y = "Expected sample size")
+```
+
+The curves pass through the published values: the largest difference
+between Table 2 and the package at these cutoffs is
+`r f4(max(abs(t2$difference[!grepl("ESS", t2$quantity)])))` for the
+probabilities and
+`r formatC(max(abs(t2$difference[grepl("ESS", t2$quantity)])), format = "f", digits = 2)`
+for the expected sample sizes (all verdicts:
+`r paste(names(table(t2$verdict)), table(t2$verdict), collapse = ", ")`).
+
+Figure 6 shows ESS2 with 20, 30 and 40 patients per arm at the interim
+analysis (the curves from top down in the article correspond to 20, 30 and
+40).
+
+```{r deng-fig6}
+d6 <- fig_csv("Deng2018_fig6")
+d6$hyp <- factor(ifelse(d6$delta == 0, "Ho (effect 0)", "Ha (effect 0.4)"),
+                 levels = c("Ho (effect 0)", "Ha (effect 0.4)"))
+d6$n1 <- factor(sprintf("n1 = %d", d6$n1))
+ggplot(d6, aes(cutoff, ess2, colour = n1, linetype = n1)) +
+  geom_line(linewidth = 0.7) + facet_wrap(vars(hyp), scales = "free_y") +
+  scale_colour_manual(values = cols[1:3], name = NULL) +
+  scale_linetype_manual(values = ltys[1:3], name = NULL) +
+  labs(x = "Cutoff for the observed standardized treatment effect",
+       y = "ESS2")
+```
+
+```{r}
+e6 <- tapply(d6$ess2, list(d6$n1, d6$hyp), mean)
+ord_ok <- all(apply(e6, 2, function(v) all(diff(v) < 0)))
+```
+
+Averaged over the cutoffs, ESS2 decreases from 20 to 40 patients at the
+interim analysis under both hypotheses
+(`r if (ord_ok) "holds" else "does not hold"`), as stated in the article.
+
+### Bai and Deng (2019), Figure 2
+
+Rejection probability of the weighted (CHW) test and of the conventional
+test against the cutpoint, with 50, 100 and 300 patients per arm and the
+same continuous endpoint at all analyses.
+
+```{r bai19-fig, fig.height = 6}
+d <- fig_csv("Bai2019_fig2")
+d$panel <- ifelse(d$delta == 0, "null", sprintf("delta = %g", d$delta))
+d$panel <- factor(d$panel, levels = unique(d$panel))
+d$test <- factor(ifelse(d$test == "chw", "CHW", "Conventional"),
+                 levels = c("CHW", "Conventional"))
+ggplot(d, aes(cutpoint, power, colour = test, linetype = test)) +
+  geom_line(linewidth = 0.7) +
+  facet_wrap(vars(panel), ncol = 2, scales = "free_y") +
+  scale_colour_manual(values = cols[1:2], name = NULL) +
+  scale_linetype_manual(values = c("dotted", "dashed"), name = NULL) +
+  labs(x = "c", y = "Power")
+```
+
+The statements of Section 4 of the article on these curves
+(`reproduce_Bai2019.R`):
+
+```{r}
+r <- res$Bai2019
+r <- r[grepl("^Section 4", r$item), ]
+knitr::kable(data.frame(r$item, signif(r$published, 4), f4(r$package),
+                        r$verdict),
+             col.names = c("Item", "Published", "Package", "Verdict"))
+```
+
+### Fan et al. (2020), Figures 1, 2, 3, 5 and 6
+
+Type I error rate against the cutpoint for the motivating example
+(Figure 1), the counterexample with two endpoints after expansion
+(Figure 2), its remedy with the Phase 2 boundary at the smaller boundary of
+the Phase 3 path (Figure 3) and the case study (Figure 5), and the power of
+the case study (Figure 6). The case study uses the group sequential
+boundaries of `bound_2in1()`; see `reproduce_Fan2020.R` for the reason.
+
+```{r fan-data}
+f1 <- fig_csv("Fan2020_fig1")
+f2 <- fig_csv("Fan2020_fig2")
+f3 <- fig_csv("Fan2020_fig3")
+f5 <- fig_csv("Fan2020_fig5_6")
+plot_fan <- function(dd, ref) {
+  dd$curve <- factor(dd$curve, levels = unique(dd$curve))
+  k <- nlevels(dd$curve)
+  ggplot(dd, aes(cutpoint, value, colour = curve, linetype = curve)) +
+    geom_hline(data = ref, aes(yintercept = y), linetype = "dashed",
+               colour = "grey50") +
+    geom_line(linewidth = 0.7) +
+    facet_wrap(vars(figure), scales = "free_y") +
+    scale_colour_manual(values = cols[seq_len(k)], name = NULL) +
+    scale_linetype_manual(values = ltys[seq_len(k)], name = NULL) +
+    labs(x = "Cutpoint for standardized X", y = NULL)
+}
+```
+
+Figure 1 (motivating example; the legend gives the correlations of the
+article):
+
+```{r fan-fig1, fig.width = 5, fig.height = 3.8}
+lab1 <- c(high = "High", medium = "Medium", low = "Low",
+          low_high = "Low/high")
+plot_fan(data.frame(figure = "Figure 1: type I error rate",
+                    curve = lab1[f1$scenario], cutpoint = f1$cutpoint,
+                    value = f1$type1),
+         data.frame(y = 0.025))
+```
+
+Figures 2 and 3 (counterexample and its remedy; Bonferroni or joint split
+of the significance level between the two endpoints):
+
+```{r fan-fig23, fig.height = 3.8}
+plot_fan(rbind(
+  data.frame(figure = "Figure 2: type I error rate", curve = f2$split,
+             cutpoint = f2$cutpoint, value = f2$type1),
+  data.frame(figure = "Figure 3: type I error rate", curve = f3$split,
+             cutpoint = f3$cutpoint, value = f3$type1)),
+  data.frame(y = 0.025))
+```
+
+Figures 5 and 6 (case study):
+
+```{r fan-fig56, fig.height = 3.8}
+plot_fan(rbind(
+  data.frame(figure = "Figure 5: type I error rate",
+             curve = sprintf("gamma = %g", f5$gamma),
+             cutpoint = f5$cutpoint, value = f5$type1),
+  data.frame(figure = "Figure 6: power",
+             curve = sprintf("gamma = %g", f5$gamma),
+             cutpoint = f5$cutpoint, value = f5$power)),
+  data.frame(figure = c("Figure 5: type I error rate", "Figure 6: power"),
+             y = c(0.025, 0.8)))
+```
+
+The statements of the article on these figures and the values read from
+them (`reproduce_Fan2020.R`):
+
+```{r}
+r <- res$Fan2020
+r <- r[grepl("^Figure", r$item), ]
+knitr::kable(data.frame(r$item, signif(r$published, 4), f4(r$package),
+                        r$verdict),
+             col.names = c("Item", "Published", "Package", "Verdict"))
+```
+
+### Homma and Yoshida (2026), Figures 2 and 3
+
+Go probability, expected sample size, test size and power of the five
+tests against the cutpoint, at all values of the observed difference in
+proportions at the interim analysis, for Case A ($p_1 = 0.6$, $p_2 = 0.2$,
+$N_3^* = 60$), Case B (0.6, 0.3, 120) and Case C (0.6, 0.4, 300) with
+$\pi_1 = \pi_2 = 0.3$ and $\alpha_2 = \alpha_3 = 0.025$. The grey band in
+each panel is $\delta \le C \le 1.5\delta$, with $\delta = p_1 - p_2$, as in
+the article.
+
+```{r homma-data}
+h <- fig_csv("Homma2026_fig2_3")
+tn <- c(chisq = "Chisq", fisher = "Fisher", fisher_midp = "Fisher-midP",
+        zpool = "Z-pool", boschloo = "Boschloo")
+h$test <- factor(tn[h$test], levels = tn)
+hq <- c(prob_expand = "Go probability", expected_n = "ESS",
+        type1 = "Test size", power = "Power")
+plot_homma <- function(r) {
+  x <- h[h$r == r, ]
+  l <- do.call(rbind, lapply(names(hq), function(v) {
+    data.frame(case = paste("Case", x$case), test = x$test,
+               cutpoint = x$cutpoint, quantity = hq[[v]], value = x[[v]])
+  }))
+  l$quantity <- factor(l$quantity, levels = hq)
+  ref <- data.frame(quantity = factor("Test size", levels = hq), y = 0.025)
+  # Grey band: delta <= C <= 1.5 delta, as in the figures of the article
+  band <- data.frame(case = paste("Case", c("A", "B", "C")),
+                     lo = c(0.4, 0.3, 0.2), hi = c(0.6, 0.45, 0.3))
+  ggplot(l, aes(cutpoint, value, colour = test, linetype = test)) +
+    geom_rect(data = band, aes(xmin = lo, xmax = hi, ymin = -Inf,
+                               ymax = Inf), inherit.aes = FALSE,
+              fill = "grey90") +
+    geom_hline(data = ref, aes(yintercept = y), linetype = "dashed",
+               colour = "grey50") +
+    geom_line(linewidth = 0.6) +
+    facet_wrap(vars(quantity, case), ncol = 3, scales = "free_y",
+               labeller = function(x) label_value(x, multi_line = FALSE)) +
+    scale_colour_manual(values = cols[1:5], name = NULL) +
+    scale_linetype_manual(values = ltys[1:5], name = NULL) +
+    labs(x = "Cutpoint C", y = NULL)
+}
+```
+
+Figure 2 (balanced allocation, $r = 1$):
+
+```{r homma-fig2, fig.height = 8}
+plot_homma(1)
+```
+
+Figure 3 (imbalanced allocation, $r = 2$):
+
+```{r homma-fig3, fig.height = 8}
+plot_homma(2)
+```
+
+```{r}
+# Statements of Section 4.1 of the article on Figures 2 and 3
+above <- function(cs, rr, tt, keep = function(cut) TRUE) {
+  x <- h[h$case == cs & h$r == rr & h$test == tn[[tt]] & keep(h$cutpoint), ]
+  x$type1 > 0.025
+}
+ctrl <- function(rr) {
+  x <- h[h$r == rr & h$test %in% tn[c("fisher", "zpool", "boschloo")], ]
+  max(x$type1)
+}
+# Largest power of another test minus the power of Chisq
+key <- paste(h$case, h$r, round(h$cutpoint, 10))
+chi <- h$test == tn[["chisq"]]
+top_chisq <- max(h$power[!chi] - h$power[chi][match(key[!chi], key[chi])])
+st <- data.frame(
+  statement = c(
+    "r = 1: Chisq above 0.025 for most cutpoints (each case)",
+    "r = 1: Fisher-midP above 0.025 for some cutpoints below 0 (each case)",
+    "r = 1: Fisher, Z-pool and Boschloo at most 0.025 (all cases)",
+    "r = 2: Chisq above 0.025 for all cutpoints (all cases)",
+    "r = 2: Fisher-midP above 0.025 below 0 for Case B",
+    "r = 2: Fisher-midP above 0.025 for most cutpoints for Case C",
+    "r = 2: Fisher, Z-pool and Boschloo at most 0.025 (all cases)",
+    "Chisq has the highest power of the five tests (all cases and both r)"),
+  value = c(
+    sprintf("%s of cutpoints", paste(vapply(c("A", "B", "C"), function(cs)
+      sprintf("%.0f%%", 100 * mean(above(cs, 1, "chisq"))), ""),
+      collapse = ", ")),
+    sprintf("%s of cutpoints below 0", paste(vapply(c("A", "B", "C"),
+      function(cs) sprintf("%.0f%%", 100 * mean(above(cs, 1, "fisher_midp",
+                                                      function(u) u < 0))),
+      ""), collapse = ", ")),
+    sprintf("largest %s", f4(ctrl(1))),
+    sprintf("%s of cutpoints", paste(vapply(c("A", "B", "C"), function(cs)
+      sprintf("%.0f%%", 100 * mean(above(cs, 2, "chisq"))), ""),
+      collapse = ", ")),
+    sprintf("%.0f%% of cutpoints below 0",
+            100 * mean(above("B", 2, "fisher_midp", function(u) u < 0))),
+    sprintf("%.0f%% of cutpoints",
+            100 * mean(above("C", 2, "fisher_midp"))),
+    sprintf("largest %s", f4(ctrl(2))),
+    sprintf("smallest lead over the other tests %.1e", -top_chisq)),
+  holds = c(
+    all(vapply(c("A", "B", "C"), function(cs) mean(above(cs, 1, "chisq")) >
+                 0.5, TRUE)),
+    all(vapply(c("A", "B", "C"), function(cs)
+      any(above(cs, 1, "fisher_midp", function(u) u < 0)), TRUE)),
+    ctrl(1) <= 0.025 + 1e-12,
+    all(vapply(c("A", "B", "C"), function(cs) all(above(cs, 2, "chisq")),
+               TRUE)),
+    any(above("B", 2, "fisher_midp", function(u) u < 0)),
+    mean(above("C", 2, "fisher_midp")) > 0.5,
+    ctrl(2) <= 0.025 + 1e-12,
+    top_chisq <= 1e-12))
+knitr::kable(st, col.names = c("Statement of the article", "Package",
+                               "Holds"))
+```
+
+### Bai and Deng (2023), Figure 1
+
+ROC curves of the three strategies of the numerical example: the
+probability of expansion under the alternative hypothesis against that
+under the null hypothesis (no effect on either endpoint), one point per
+cutoff. The "full data" strategy is simulated (200,000 trials under each
+hypothesis); the others are computed by the normal theory. The marks are
+the cutoffs 0.2, 0.25 and 0.3 of the "final only" and "full data"
+strategies, and the crosses the values given in the text of the article.
+
+```{r bai23-fig, fig.width = 5.5, fig.height = 5.5}
+d <- fig_csv("Bai2023_fig1")
+d$strategy <- factor(d$strategy, levels = c("interim only", "final only",
+                                            "full data"))
+d <- d[order(d$strategy, -d$cutpoint), ]
+marks <- d[d$strategy != "interim only" &
+             vapply(d$cutpoint, function(u) any(abs(u - c(0.2, 0.25, 0.3)) <
+                                                  1e-8), TRUE), ]
+marks$delta <- factor(sprintf("%.2f", marks$cutpoint))
+r <- res$Bai2023
+pub <- data.frame(
+  null = r$published[grepl("full data.*0.30.*null|primary.*null", r$item)],
+  alt = r$published[grepl("full data.*0.30, Prob\\(Go Fast\\)$|primary.*strategy, Prob\\(Go Fast\\)$", r$item)])
+ggplot(d, aes(prob_expand_null, prob_expand_alt, colour = strategy)) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed",
+              colour = "grey50") +
+  geom_path(linewidth = 0.7) +
+  geom_point(data = marks, aes(shape = delta), size = 2.2) +
+  geom_point(data = pub, aes(null, alt), inherit.aes = FALSE, shape = 4,
+             size = 3) +
+  scale_colour_manual(values = cols[c(3, 4, 2)], name = NULL) +
+  coord_equal(xlim = c(0, 1), ylim = c(0, 1)) +
+  labs(x = "P(expansion | H0)", y = "P(expansion | H1)", shape = "Cutoff") +
+  theme(legend.box = "vertical")
+```
+
+```{r}
+r <- res$Bai2023
+r <- r[grepl("Prob\\(Go Fast\\)", r$item), ]
+knitr::kable(data.frame(r$item, signif(r$published, 4), f4(r$package),
+                        r$verdict),
+             col.names = c("Item", "Published", "Package", "Verdict"))
+```
+
+### Bai et al. (2024), Figures 1 and 2
+
+Overall bias and RMSE (Figure 1) and the bias given each path (Figure 2) of
+the five estimates, with X, Y and Z the same endpoint, 50, 100 and 300
+patients per arm and 10,000 simulated trials for each true effect. The
+first four estimates are also those of Figures 4 and 5 of Li et al.
+(2021), in the same setting.
+
+```{r bai24-data}
+b <- fig_csv("Bai2024_fig1_2")
+mn <- c(naive = "Naive", mean_unbiased = "Mean unbiased",
+        median_unbiased = "Median unbiased", cba_all = "Adj. cond. bias 1",
+        cba_s2 = "Adj. cond. bias 2")
+b$method <- factor(mn[b$method], levels = mn)
+b$theta <- sprintf("theta = %.1f", b$theta)
+plot_bai24 <- function(vars, labels) {
+  l <- do.call(rbind, lapply(seq_along(vars), function(i) {
+    data.frame(b[c("theta", "cutpoint", "method")], quantity = labels[i],
+               value = b[[vars[i]]])
+  }))
+  l$quantity <- factor(l$quantity, levels = labels)
+  ggplot(l, aes(cutpoint, value, colour = method, linetype = method)) +
+    geom_hline(yintercept = 0, colour = "grey70") +
+    geom_line(linewidth = 0.6) +
+    facet_grid(rows = vars(quantity), cols = vars(theta), scales = "free_y") +
+    scale_colour_manual(values = cols[1:5], name = NULL) +
+    scale_linetype_manual(values = ltys[1:5], name = NULL) +
+    labs(x = "c", y = NULL)
+}
+```
+
+```{r bai24-fig1, fig.height = 5.5}
+plot_bai24(c("bias", "rmse"), c("Overall bias", "RMSE"))
+```
+
+```{r bai24-fig2, fig.height = 5.5}
+plot_bai24(c("bias_phase2", "bias_phase3"),
+           c("Phase II bias", "Phase III bias"))
+```
+
+```{r}
+# Statements of Section 3.1 of the article on Figures 1 and 2. The biases
+# are simulated, so "smaller" allows two Monte Carlo standard errors.
+by_tc <- split(b, list(b$theta, b$cutpoint), drop = TRUE)
+share <- function(f) mean(vapply(by_tc, f, TRUE))
+first3 <- c("naive", "mean_unbiased", "median_unbiased")
+# |bias| of method k at most that of each of the methods in 'others'
+le <- function(x, col, se, k, others) {
+  a <- abs(x[[col]])
+  tol <- 2 * max(x[[se]][x$method %in% mn[c(k, others)]])
+  all(a[x$method == mn[[k]]] <= a[x$method %in% mn[others]] + tol)
+}
+same2 <- max(vapply(by_tc, function(x) {
+  diff(range(x$bias_phase2[x$method %in% mn[first3]]))
+}, 0))
+s_over <- share(function(x) le(x, "bias", "se_bias", "cba_s2",
+                               c("naive", "median_unbiased")))
+rmse_top <- function(x) {
+  r <- x$rmse
+  r[x$method == mn[["cba_s2"]]] >
+    max(r[x$method %in% mn[c("naive", "median_unbiased", "cba_all")]])
+}
+s_rmse <- share(rmse_top)
+# Smallest cutpoint from which the RMSE statement holds, for each theta
+rmse_from <- vapply(split(b, b$theta), function(x) {
+  cc <- sort(unique(x$cutpoint))
+  ok <- vapply(cc, function(u) rmse_top(x[abs(x$cutpoint - u) < 1e-9, ]),
+               TRUE)
+  min(cc[rev(cumprod(rev(ok))) == 1])
+}, 0)
+s2_p2 <- share(function(x) le(x, "bias_phase2", "se_phase2", "cba_s2",
+                              c(first3, "cba_all")))
+s2_p3 <- share(function(x) le(x, "bias_phase3", "se_phase3", "cba_s2",
+                              c(first3, "cba_all")))
+s1_p2 <- share(function(x) le(x, "bias_phase2", "se_phase2", "cba_all",
+                              first3))
+s1_p3 <- share(function(x) le(x, "bias_phase3", "se_phase3", "cba_all",
+                              first3))
+ratio1 <- max(vapply(by_tc, function(x) {
+  abs(x$bias_phase2[x$method == mn[["cba_all"]]]) /
+    abs(x$bias_phase2[x$method == mn[["naive"]]])
+}, 0))
+pct <- function(v) sprintf("%.0f%%", 100 * v)
+verdict <- function(v) if (v == 1) "yes" else if (v >= 0.5) "partly" else "no"
+st <- data.frame(
+  statement = c(
+    "Overall bias of adj. cond. bias 2 smaller than naive and median unbiased",
+    "RMSE of adj. cond. bias 2 larger than naive, median unbiased, adj. 1",
+    "Naive, mean and median unbiased the same on the Phase II path",
+    "Adj. cond. bias 2 has the smallest conditional bias (both paths, all c and theta)",
+    "Adj. cond. bias 1 has a smaller conditional bias than the first three (both paths)",
+    "Phase II bias of adj. cond. bias 1 less than 50% of that of naive"),
+  value = c(
+    sprintf("%s of (theta, c)", pct(s_over)),
+    sprintf("%s of (theta, c)", pct(s_rmse)),
+    sprintf("largest difference %.1e", same2),
+    sprintf("Phase II %s, Phase III %s of (theta, c)", pct(s2_p2),
+            pct(s2_p3)),
+    sprintf("Phase II %s, Phase III %s of (theta, c)", pct(s1_p2),
+            pct(s1_p3)),
+    sprintf("largest ratio %.2f", ratio1)),
+  holds = c(verdict(s_over), verdict(s_rmse),
+            if (same2 < 1e-10) "yes" else "no",
+            verdict(min(s2_p2, s2_p3)), verdict(min(s1_p2, s1_p3)),
+            if (ratio1 < 0.5) "yes" else "no"))
+knitr::kable(st, col.names = c("Statement of the article", "Package",
+                               "Holds"))
+```
+
+The RMSE of adj. cond. bias 2 is the largest of the four from
+c = `r paste(format(rmse_from), collapse = ", ")` on for
+$\theta$ = `r paste(sub("^theta = ", "", names(rmse_from)), collapse = ", ")`, respectively, and
+not for smaller c, as the curves of Figure 1 (d) and (f) of the article
+also show; the text of the article states it without this restriction.
+
+The biases are simulated, so "smaller" allows two Monte Carlo standard
+errors; these are at most `r f4(max(b$se_bias))` for the overall bias and
+`r f4(max(b$se_phase2, b$se_phase3))` for the conditional biases.
+
+## References
+
+Bai X, Deng Q (2019). Applying CHW method to 2-in-1 design: gain or lose?
+Journal of Biopharmaceutical Statistics, 29(4), 714-721.
+
+Bai X, Deng Q (2023). Incorporating intermediate endpoint in two-stage
+design decision making. Statistics in Biopharmaceutical Research, 15(3),
+510-518.
+
+Bai X, Deng Q, Li W (2024). Conditional bias adjusted estimator of treatment
+effect in 2-in-1 adaptive design. Journal of Biopharmaceutical Statistics.
+
+Chen C, Anderson K, Mehrotra DV, Rubin EH, Tse A (2018). A 2-in-1 adaptive
+phase 2/3 design for expedited oncology drug development. Contemporary
+Clinical Trials, 64, 238-242.
+
+Cui L, Hung HMJ, Wang SJ (2019). Commentary on "Applying CHW method to
+2-in-1 design: gain or lose". Journal of Biopharmaceutical Statistics,
+29(4), 722-727.
+
+Deng Q, Bai X, Ting N (2018). Dynamic development paths for expanding a
+proof-of-concept study to explore dose range. Statistics in Medicine,
+37(22), 3244-3253.
+
+Fan L, Zhao J, Li W (2020). The extension of 2-in-1 adaptive phase 2/3
+designs and its application in oncology clinical trials. Contemporary
+Clinical Trials, 98, 106148.
+
+Homma G, Yoshida T (2026). Analytical evaluation of the 2-in-1 adaptive
+design for binary endpoints. Statistics in Medicine, 45, e70349.
+
+Li W, Bai X, Deng Q, Liu F, Chen C (2021). Estimation of treatment effect in
+2-in-1 adaptive design and some of its extensions. Statistics in Medicine,
+40, 2556-2577.
+
+Li R, Wu L, Liu R, Lin J (2024). Flexible seamless 2-in-1 design with
+sample size adaptation. Journal of Biopharmaceutical Statistics, 34(6),
+1007-1025.
+
+Sun LZ, Li W, Chen C, Zhao J (2020). Advanced utilization of intermediate
+endpoints for making optimized cost-effective decisions in seamless Phase
+II/III oncology trials. Statistics in Biopharmaceutical Research, 12(2),
+224-233.
+
+Tian Z, Wu L, Liu R, Lin J (2025). A flexible seamless phase 2/3 design
+with biomarker-driven subgroup enrichment and sample size re-estimation.
+Pharmaceutical Statistics, 24, e70026.
+
+Wu L, Lin J (2024). An adaptive seamless 2-in-1 design with
+biomarker-driven subgroup enrichment. Journal of Biopharmaceutical
+Statistics.

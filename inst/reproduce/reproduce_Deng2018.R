@@ -17,8 +17,8 @@
 # arms of the Go Fast path to expected_n of oc_2in1():
 #   ESS1 = expected_n + Prob(Go Fast) * k * n3,
 #   ESS2 = ESS1 + Prob(Go Slow and succeed) * (2 * (n1 + n2) + k * n3).
-# Figures 4 and 5 show the same quantities as curves and are not
-# reproduced.
+# Figures 4 to 6 show the same quantities as curves; their data are
+# written by reproduce_figures.R.
 #
 # Values registered in inst/validation/explained.csv are EXPLAINED when the
 # package agrees with the independent reference value given there (within
