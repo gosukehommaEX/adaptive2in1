@@ -2,6 +2,8 @@
 AJ
 BCR
 Bai
+Biomarker
+Biometrics
 Biometrika
 Biopharmaceutical
 Bonferroni
@@ -63,12 +65,15 @@ Z2
 Zhang
 Zhao
 adaptive2in1binary
+al
+biomarker
 cct
 centred
 cond
 doi
 e70026
 e70349
+et
 familywise
 frac
 ge
@@ -78,6 +83,7 @@ graphicalMCP
 gsDesign
 ldots
 le
+li
 li2024
 mitapivat
 mvtnorm
@@ -85,5 +91,6 @@ nondecreasing
 orthant
 pkgdown
 rejective
+responders
 th
 unpooled
