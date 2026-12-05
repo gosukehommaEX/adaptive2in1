@@ -14,3 +14,4 @@
 ^vignettes/articles$
 ^inst/scripts$
 ^inst/sup_info$
+^CRAN-SUBMISSION$
