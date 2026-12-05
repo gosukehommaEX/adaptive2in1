@@ -33,8 +33,8 @@ final analysis is tested at its full level. This package implements:
   several endpoints after expansion (Fan et al., 2020), decisions over time
   (Chen et al., 2020), and the graphical approach to multiple testing
   (Bretz et al., 2009) for several endpoints or treatment arms (Jin and
-  Zhang, 2021, 2022). Biomarker-driven subgroup enrichment (Wu and Lin,
-  2024) with sample size re-estimation of the Phase 3 paths (Tian et al.,
+  Zhang, 2021, 2022). Biomarker-driven subgroup enrichment
+  (Wu and Lin, 2024) with sample size re-estimation of the Phase 3 paths (Tian et al.,
   2025), the interim decision with an intermediate endpoint (full data
   strategy; Bai and Deng, 2023) and the cutpoint that maximizes a
   benefit-cost ratio (Sun et al., 2020). The type I error rate is reported with the sufficient

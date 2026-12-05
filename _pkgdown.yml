@@ -1,6 +1,21 @@
 url: https://gosukehommaEX.github.io/adaptive2in1/
 template:
   bootstrap: 5
+  # Colours of the hex logo (Rpackage/logo/make_logo.R)
+  bslib:
+    primary: "#0F9D8A"         # Phase 3 (teal)
+    link-color: "#0C7E6E"      # Phase 3 teal, darker: contrast 5:1 on white
+    bg: "#FFFFFF"              # page
+    fg: "#1F2F40"              # text (dark slate)
+    headings-color: "#334E68"  # border and name of the logo (slate)
+    dark: "#334E68"            # background of the navbar
+    navbar-dark-color: "rgba(255, 255, 255, 0.85)"
+    navbar-dark-hover-color: "#FFFFFF"
+    code-bg: "#EEF2F6"         # fill of the logo
+    code-color: "#334E68"
+navbar:
+  bg: dark
+  type: dark
 reference:
   - title: Endpoints and designs
     contents:
