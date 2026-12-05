@@ -14,6 +14,7 @@ C1
 C2
 CHW
 CMD
+Codecov
 Cui
 DL
 DV
@@ -90,6 +91,7 @@ mvtnorm
 nondecreasing
 orthant
 pkgdown
+pst
 rejective
 responders
 th

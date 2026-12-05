@@ -133,35 +133,43 @@ of the functions.
 
 ## References
 
-Chen C, Anderson K, Mehrotra DV, Rubin EH, Tse A. A 2-in-1 adaptive phase 2/3 design for expedited oncology drug development. *Contemporary Clinical Trials*. 2018;64:238-242. doi:10.1016/j.cct.2017.09.006
+Chen C, Anderson K, Mehrotra DV, Rubin EH, Tse A. A 2-in-1 adaptive phase 2/3 design for expedited oncology drug development. *Contemporary Clinical Trials*. 2018;64:238-242. [doi:10.1016/j.cct.2017.09.006](https://doi.org/10.1016/j.cct.2017.09.006)
 
-Li W, Bai X, Deng Q, Liu F, Chen C. Estimation of treatment effect in 2-in-1 adaptive design and some of its extensions. *Statistics in Medicine*. 2021;40(11):2556-2577. doi:10.1002/sim.8917
+Li W, Bai X, Deng Q, Liu F, Chen C. Estimation of treatment effect in 2-in-1 adaptive design and some of its extensions. *Statistics in Medicine*. 2021;40(11):2556-2577. [doi:10.1002/sim.8917](https://doi.org/10.1002/sim.8917)
 
-Bai X, Deng Q, Li W. Conditional bias adjusted estimator of treatment effect in 2-in-1 adaptive design. *Journal of Biopharmaceutical Statistics*. 2024. doi:10.1080/10543406.2024.2359147
+Bai X, Deng Q, Li W. Conditional bias adjusted estimator of treatment effect in 2-in-1 adaptive design. *Journal of Biopharmaceutical Statistics*. 2024. [doi:10.1080/10543406.2024.2359147](https://doi.org/10.1080/10543406.2024.2359147)
 
-Homma G, Yoshida T. Analytical evaluation of the 2-in-1 adaptive design for binary endpoints. *Statistics in Medicine*. 2026;45:e70349. doi:10.1002/sim.70349
+Homma G, Yoshida T. Analytical evaluation of the 2-in-1 adaptive design for binary endpoints. *Statistics in Medicine*. 2026;45:e70349. [doi:10.1002/sim.70349](https://doi.org/10.1002/sim.70349)
 
 Extensions:
 
-Bretz F, Maurer W, Brannath W, Posch M. A graphical approach to sequentially rejective multiple test procedures. *Statistics in Medicine*. 2009;28(4):586-604. doi:10.1002/sim.3495
+Bretz F, Maurer W, Brannath W, Posch M. A graphical approach to sequentially rejective multiple test procedures. *Statistics in Medicine*. 2009;28(4):586-604. [doi:10.1002/sim.3495](https://doi.org/10.1002/sim.3495)
 
-Deng Q, Bai X, Ting N. Dynamic development paths for expanding a proof-of-concept study to explore dose range. *Statistics in Medicine*. 2018;37(22):3244-3253. doi:10.1002/sim.7840
+Deng Q, Bai X, Ting N. Dynamic development paths for expanding a proof-of-concept study to explore dose range. *Statistics in Medicine*. 2018;37(22):3244-3253. [doi:10.1002/sim.7840](https://doi.org/10.1002/sim.7840)
 
-Bai X, Deng Q. Applying CHW method to 2-in-1 design: gain or lose? *Journal of Biopharmaceutical Statistics*. 2019;29(4):714-721. doi:10.1080/10543406.2019.1633656
+Bai X, Deng Q. Applying CHW method to 2-in-1 design: gain or lose? *Journal of Biopharmaceutical Statistics*. 2019;29(4):714-721. [doi:10.1080/10543406.2019.1633656](https://doi.org/10.1080/10543406.2019.1633656)
 
-Cui L, Hung HMJ, Wang SJ. Commentary on "Applying CHW method to 2-in-1 design: gain or lose". *Journal of Biopharmaceutical Statistics*. 2019;29(4):722-727. doi:10.1080/10543406.2019.1634088
+Cui L, Hung HMJ, Wang SJ. Commentary on "Applying CHW method to 2-in-1 design: gain or lose". *Journal of Biopharmaceutical Statistics*. 2019;29(4):722-727. [doi:10.1080/10543406.2019.1634088](https://doi.org/10.1080/10543406.2019.1634088)
 
-Chen C, Li W, Deng Q. Extensions of the 2-in-1 adaptive design. *Contemporary Clinical Trials*. 2020;95:106053. doi:10.1016/j.cct.2020.106053
+Chen C, Li W, Deng Q. Extensions of the 2-in-1 adaptive design. *Contemporary Clinical Trials*. 2020;95:106053. [doi:10.1016/j.cct.2020.106053](https://doi.org/10.1016/j.cct.2020.106053)
 
-Fan L, Zhao J, Li W. The extension of 2-in-1 adaptive phase 2/3 designs and its application in oncology clinical trials. *Contemporary Clinical Trials*. 2020;98:106148. doi:10.1016/j.cct.2020.106148
+Fan L, Zhao J, Li W. The extension of 2-in-1 adaptive phase 2/3 designs and its application in oncology clinical trials. *Contemporary Clinical Trials*. 2020;98:106148. [doi:10.1016/j.cct.2020.106148](https://doi.org/10.1016/j.cct.2020.106148)
 
-Jin M, Zhang P. An adaptive seamless phase 2-3 design with multiple endpoints. *Statistical Methods in Medical Research*. 2021;30(4):1143-1151. doi:10.1177/0962280220986935
+Sun LZ, Li W, Chen C, Zhao J. Advanced utilization of intermediate endpoints for making optimized cost-effective decisions in seamless Phase II/III oncology trials. *Statistics in Biopharmaceutical Research*. 2020;12(2):224-233. [doi:10.1080/19466315.2019.1665578](https://doi.org/10.1080/19466315.2019.1665578)
 
-Jin M, Zhang P. A seamless adaptive 2-in-1 design expanding a phase 2 trial for treatment or dose selection into a phase 3 trial. *Statistics in Biopharmaceutical Research*. 2022;14(3):334-341. doi:10.1080/19466315.2021.1914717
+Jin M, Zhang P. An adaptive seamless phase 2-3 design with multiple endpoints. *Statistical Methods in Medical Research*. 2021;30(4):1143-1151. [doi:10.1177/0962280220986935](https://doi.org/10.1177/0962280220986935)
 
-Zhang X, Jia H, Xing L, Chen C. Application of group sequential methods to the 2-in-1 design and its extensions for interim monitoring. *Statistics in Biopharmaceutical Research*. 2024;16(1):130-139. doi:10.1080/19466315.2023.2197402
+Jin M, Zhang P. A seamless adaptive 2-in-1 design expanding a phase 2 trial for treatment or dose selection into a phase 3 trial. *Statistics in Biopharmaceutical Research*. 2022;14(3):334-341. [doi:10.1080/19466315.2021.1914717](https://doi.org/10.1080/19466315.2021.1914717)
 
-Li R, Wu L, Liu R, Lin J. Flexible seamless 2-in-1 design with sample size adaptation. *Journal of Biopharmaceutical Statistics*. 2024;34(6):1007-1025. doi:10.1080/10543406.2024.2330211
+Bai X, Deng Q. Incorporating intermediate endpoint in two-stage design decision making. *Statistics in Biopharmaceutical Research*. 2023;15(3):510-518. [doi:10.1080/19466315.2022.2108134](https://doi.org/10.1080/19466315.2022.2108134)
+
+Zhang X, Jia H, Xing L, Chen C. Application of group sequential methods to the 2-in-1 design and its extensions for interim monitoring. *Statistics in Biopharmaceutical Research*. 2024;16(1):130-139. [doi:10.1080/19466315.2023.2197402](https://doi.org/10.1080/19466315.2023.2197402)
+
+Li R, Wu L, Liu R, Lin J. Flexible seamless 2-in-1 design with sample size adaptation. *Journal of Biopharmaceutical Statistics*. 2024;34(6):1007-1025. [doi:10.1080/10543406.2024.2330211](https://doi.org/10.1080/10543406.2024.2330211)
+
+Wu L, Lin J. An adaptive seamless 2-in-1 design with biomarker-driven subgroup enrichment. *Journal of Biopharmaceutical Statistics*. 2024. [doi:10.1080/10543406.2024.2341683](https://doi.org/10.1080/10543406.2024.2341683)
+
+Tian Z, Wu L, Liu R, Lin J. A flexible seamless phase 2/3 design with biomarker-driven subgroup enrichment and sample size re-estimation. *Pharmaceutical Statistics*. 2025;24:e70026. [doi:10.1002/pst.70026](https://doi.org/10.1002/pst.70026)
 
 ## License
 

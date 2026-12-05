@@ -12,3 +12,5 @@
 ^doc$
 ^Meta$
 ^vignettes/articles$
+^inst/scripts$
+^inst/sup_info$
