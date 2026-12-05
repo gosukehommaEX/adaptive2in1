@@ -2,6 +2,7 @@
 
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/gosukehommaEX/adaptive2in1/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/gosukehommaEX/adaptive2in1/actions/workflows/R-CMD-check.yaml)
+[![Codecov test coverage](https://codecov.io/gh/gosukehommaEX/adaptive2in1/branch/main/graph/badge.svg)](https://app.codecov.io/gh/gosukehommaEX/adaptive2in1?branch=main)
 <!-- badges: end -->
 
 **Design and Analysis of 2-in-1 Adaptive Phase 2/3 Designs**
