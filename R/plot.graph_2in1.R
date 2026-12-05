@@ -55,7 +55,7 @@ plot.graph_2in1 <- function(x, ...) {
     ggplot2::geom_polygon(data = circles,
                           ggplot2::aes(x = .data$cx, y = .data$cy,
                                        group = .data$node),
-                          fill = "#F4F1EA", colour = .plot_colours(1),
+                          fill = "#EEF2F6", colour = .plot_colours(1),
                           linewidth = 0.7) +
     ggplot2::geom_text(data = nodes,
                        ggplot2::aes(x = .data$px, y = .data$py,

@@ -89,7 +89,8 @@ plot.design_2in1 <- function(x, ...) {
               sprintf("Phase 3 final analysis\n%s on %s %s\nlevel %s",
                       final3, format(n[3]), unit(x$z),
                       format(x$alpha[2]))),
-    fill = c("#E3E6EB", "#F4F1EA", "#F4F1EA"))
+    # Light tints of the logo: background, Phase 2 (blue-grey), Phase 3 (teal)
+    fill = c("#EEF2F6", "#DEE4EA", "#CFEBE8"))
   arrows <- data.frame(x0 = 0.9, y0 = c(-0.12, 0.12), x1 = 1.75,
                        y1 = c(-0.8, 0.8),
                        label = c(sprintf("Stay: X < %s", cut_text),

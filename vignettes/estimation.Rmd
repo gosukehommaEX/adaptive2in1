@@ -110,9 +110,9 @@ ggplot(bias_long, aes(cutpoint, bias)) +
   geom_hline(yintercept = 0, colour = "grey60") +
   geom_line(data = data.frame(cutpoint = cut_fine,
                               bias = li_bias(cut_fine)),
-            colour = "#1B2A49") +
+            colour = "#334E68") +
   geom_point(aes(colour = group, shape = group), size = 2.2) +
-  scale_colour_manual(values = c("#1B2A49", "#D2522F", "#6E7787"),
+  scale_colour_manual(values = c("#334E68", "#7B93AD", "#0F9D8A"),
                       name = NULL) +
   scale_shape_manual(values = c(16, 17, 15), name = NULL) +
   labs(x = "Cutpoint c", y = "Bias of the naive estimate") +

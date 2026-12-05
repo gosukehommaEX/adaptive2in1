@@ -13,7 +13,7 @@
   `bcr_2in1()`, `fulldata_2in1()` (a ROC curve when the null design is
   given) and `graph_2in1()`, and for the operating characteristics and
   type I error rates of designs created by `design_kin1()`. They return
-  ggplot objects.
+  ggplot objects and use the colours of the package logo.
 * New `print()` methods for `scan_2in1()` and `path_kin1()`.
 * The vignettes draw their figures with the new methods;
   `vignette("enrichment")` adds the ROC curve of the full data strategy

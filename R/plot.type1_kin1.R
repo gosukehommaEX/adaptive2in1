@@ -75,7 +75,7 @@ plot.type1_kin1 <- function(x, ...) {
   d <- data.frame(m1 = cv[[vars[1]]], m2 = cv[[vars[2]]], type1 = cv$type1)
   p <- ggplot2::ggplot(d, ggplot2::aes(x = .data$m1, y = .data$m2)) +
     ggplot2::geom_tile(ggplot2::aes(fill = .data$type1)) +
-    ggplot2::scale_fill_gradient(low = "#F4F1EA", high = "#1B2A49",
+    ggplot2::scale_fill_gradient(low = "#EEF2F6", high = "#334E68",
                                  name = "Type I\nerror rate") +
     ggplot2::geom_point(data = data.frame(m1 = top[[vars[1]]],
                                           m2 = top[[vars[2]]]),

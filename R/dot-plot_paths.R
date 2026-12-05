@@ -31,7 +31,7 @@
                        vjust = -0.5, size = 3.5) +
     ggplot2::scale_fill_manual(
       values = c("Rejected" = .plot_colours(1),
-                 "Not rejected" = "#C9CED6"),
+                 "Not rejected" = "#CCD3D9"),
       breaks = outcome, name = NULL) +
     ggplot2::scale_y_continuous(limits = c(0, 1.08),
                                 breaks = seq(0, 1, by = 0.25)) +

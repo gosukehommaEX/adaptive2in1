@@ -2,7 +2,9 @@
 #'
 #' @description
 #' Internal function. Colours of the plot methods, taken from the package
-#' logo (navy, orange and grey) and extended with three further colours.
+#' logo (slate, teal and blue-grey) and extended with three further colours
+#' (amber, rose and purple) that stay distinct under colour vision
+#' deficiency.
 #'
 #' @param k Number of colours, at most 6.
 #'
@@ -11,8 +13,8 @@
 #' @keywords internal
 #' @noRd
 .plot_colours <- function(k) {
-  cols <- c("#1B2A49", "#D2522F", "#6E7787", "#1B6FA8", "#3A8E3A",
-            "#8E5BA8")
+  cols <- c("#334E68", "#0F9D8A", "#7B93AD", "#C98320", "#B5485D",
+            "#6C5B9E")
   if (k > length(cols)) {
     stop("At most 6 colours are available.", call. = FALSE)
   }
