@@ -79,6 +79,35 @@ The comparison of the tests, the test size over the cutpoint and the
 maximum sample size by the exact calculation are described in
 `vignette("binary")`.
 
+## Working with the pipe
+
+Each function takes the result of the previous step as its first
+argument: an endpoint is the argument `y` of `design_2in1()`, a design is
+the first argument of the functions that evaluate or analyse it, and
+their results go to `plot()`. The steps can therefore be chained with the
+native pipe `|>` of R. The chain below draws the curves of the design of
+the previous section over all attainable cutpoints for two tests.
+
+```{r, fig.width = 7, fig.height = 4.5}
+endpoint_binary(p_trt = 0.35, p_ctl = 0.05) |>
+  design_2in1(n = c(14, 52, 126), cutpoint = 0.15,
+              cutpoint_scale = "effect") |>
+  scan_2in1(method = "exact", test = c("fisher", "boschloo")) |>
+  plot()
+```
+
+A chain ends at a result that is not a design: `size_2in1()` returns a
+list, `cutpoint_2in1()` and `cmin_2in1()` return cutpoints, and
+`simulate_2in1()` returns a data frame of the simulated trials. The
+element `design` of the result of `size_2in1()` is the design with the
+new sample sizes, from which a new chain can start:
+
+```{r}
+s <- des |> size_2in1(power = 0.9)
+s$n
+s$design |> oc_2in1()
+```
+
 ## A different interim endpoint
 
 When the interim decision uses another endpoint, its effect is a nuisance

@@ -16,6 +16,12 @@ template:
 navbar:
   bg: dark
   type: dark
+  structure:
+    left: [intro, reference, articles, news, cheatsheet]
+  components:
+    cheatsheet:
+      text: Cheat sheet
+      href: cheatsheet/adaptive2in1_cheatsheet.html
 reference:
   - title: Endpoints and designs
     contents:

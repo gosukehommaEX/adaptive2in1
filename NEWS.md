@@ -27,6 +27,13 @@
   installed as vignettes.
 * `validate_binary_exact.R` also compares `scan_2in1()` with
   adaptive2in1binary at all cutpoints.
+* Each function takes the result of the previous step as its first
+  argument, so the steps can be chained with the native pipe `|>`. The
+  examples of the README use it, and `vignette("adaptive2in1")` has a new
+  section "Working with the pipe".
+* The pkgdown site has a cheat sheet in the colours of the package logo.
+  Its code is run, and its figures are drawn, by
+  `pkgdown/cheatsheet/make_cheatsheet.R`.
 
 # adaptive2in1 0.3.0
 

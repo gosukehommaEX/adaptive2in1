@@ -92,14 +92,14 @@ type1_2in1(des)
 est <- estimate_2in1(des, theta_x = 0.35, theta_final = 0.28)
 est
 plot(est)                     # estimates and confidence intervals
-plot(scan_2in1(des))          # curves over the standardized cutpoint
+des |> scan_2in1() |> plot()  # curves over the standardized cutpoint
 
 # Binary endpoint: exact curves over all attainable cutpoints for two tests
-# (Case A of Homma and Yoshida, 2026)
-des_b <- design_2in1(y = endpoint_binary(p_trt = 0.6, p_ctl = 0.2),
-                     n = c(18, 36, 60), cutpoint = 0.4,
-                     cutpoint_scale = "effect")
-plot(scan_2in1(des_b, method = "exact", test = c("fisher", "boschloo")))
+# (Case A of Homma and Yoshida, 2026), chained with the native pipe
+endpoint_binary(p_trt = 0.6, p_ctl = 0.2) |>
+  design_2in1(n = c(18, 36, 60), cutpoint = 0.4, cutpoint_scale = "effect") |>
+  scan_2in1(method = "exact", test = c("fisher", "boschloo")) |>
+  plot()
 
 # General design: group sequential Phase 3 path (Zhang et al., 2024)
 b <- bound_2in1(info = c(300, 400), spending = c(0.01, 0.025))
@@ -122,7 +122,9 @@ More examples are given in six vignettes: `vignette("adaptive2in1")`
 `vignette("extensions")` and `vignette("enrichment")` (one example for each
 article on the extensions). The pkgdown site also has two articles that
 show the results of `inst/reproduce/` (with the curves of figures of the
-articles) and of `inst/validation/`.
+articles) and of `inst/validation/`, and a
+[cheat sheet](https://gosukehommaEX.github.io/adaptive2in1/cheatsheet/adaptive2in1_cheatsheet.html)
+of the functions.
 
 ## References
 
