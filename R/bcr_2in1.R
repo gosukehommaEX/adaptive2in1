@@ -29,7 +29,7 @@
 #' observed effect is used in every scenario, and its standardized value
 #' uses the variance of the scenario (for a binary endpoint). The cutpoint
 #' of the largest BCR on the grid is refined by \code{\link[stats]{optimize}}
-#' between its neighbours.
+#' between its neighbors.
 #'
 #' The probability of a negative Phase 3 result is
 #' \eqn{1 - \sum_i \pi_i P_i(X \ge C, Z > W_3) / \sum_i \pi_i P_i(X \ge C)}

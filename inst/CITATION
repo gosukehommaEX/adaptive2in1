@@ -1,0 +1,27 @@
+year <- sub("-.*", "", meta$`Date/Publication`)
+if (!length(year)) {
+  year <- format(Sys.Date(), "%Y")
+}
+
+bibentry(
+  bibtype = "Manual",
+  header = "To cite the package adaptive2in1 in publications, use:",
+  title = "{adaptive2in1}: Design and Analysis of 2-in-1 Adaptive Phase 2/3 Designs",
+  author = person("Gosuke", "Homma"),
+  year = year,
+  note = sprintf("R package version %s", meta$Version),
+  url = "https://gosukehommaEX.github.io/adaptive2in1/"
+)
+
+bibentry(
+  bibtype = "Article",
+  header = "For the exact calculation for binary endpoints, please also cite:",
+  title = "Analytical Evaluation of the 2-in-1 Adaptive Design for Binary Endpoints",
+  author = c(person("Gosuke", "Homma"), person("Takuma", "Yoshida")),
+  journal = "Statistics in Medicine",
+  year = "2026",
+  volume = "45",
+  number = "1",
+  pages = "e70349",
+  doi = "10.1002/sim.70349"
+)

@@ -129,7 +129,7 @@ effect.
 
 ## Comparison of the five estimates
 
-At the cutpoint 1.5, each simulated trial is analysed with
+At the cutpoint 1.5, each simulated trial is analyzed with
 `estimate_2in1()`.
 
 ```{r}

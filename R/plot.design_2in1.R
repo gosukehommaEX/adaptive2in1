@@ -95,7 +95,9 @@ plot.design_2in1 <- function(x, ...) {
                        y1 = c(-0.8, 0.8),
                        label = c(sprintf("Stay: X < %s", cut_text),
                                  sprintf("Expand: X >= %s", cut_text)),
-                       vjust = c(1.6, -0.6))
+                       vjust = c(1.6, -0.6),
+                       # Phase 2 (blue-grey) and Phase 3 (teal), as the boxes
+                       colour = .plot_colours(3)[c(3, 2)])
   ggplot2::ggplot() +
     ggplot2::geom_rect(data = boxes,
                        ggplot2::aes(xmin = .data$cx - .data$w / 2,
@@ -120,8 +122,10 @@ plot.design_2in1 <- function(x, ...) {
                        ggplot2::aes(x = (.data$x0 + .data$x1) / 2 - 0.45,
                                     y = (.data$y0 + .data$y1) / 2,
                                     label = .data$label,
-                                    vjust = .data$vjust),
-                       size = 3.5, colour = .plot_colours(2)[2]) +
+                                    vjust = .data$vjust,
+                                    colour = .data$colour),
+                       size = 3.5) +
+    ggplot2::scale_colour_identity() +
     ggplot2::scale_x_continuous(limits = c(-1.1, 4)) +
     ggplot2::scale_y_continuous(limits = c(-1.35, 1.35)) +
     ggplot2::labs(subtitle = sprintf("Cutpoint on the %s scale",

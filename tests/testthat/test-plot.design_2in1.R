@@ -11,6 +11,9 @@ test_that("a design without re-estimation is drawn as a diagram", {
   expect_match(lab[2], "Y on 200 events")
   expect_match(lab[3], "Z on 400 events")
   expect_identical(b$data[[4]]$label, c("Stay: X < 0.1", "Expand: X >= 0.1"))
+  # The labels take the colours of their paths: Phase 2 (blue-grey) and
+  # Phase 3 (teal)
+  expect_identical(b$data[[4]]$colour, c("#7B93AD", "#0F9D8A"))
   expect_match(p$labels$subtitle, "effect scale")
 })
 

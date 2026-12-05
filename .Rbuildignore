@@ -2,6 +2,7 @@
 ^\.Rproj\.user$
 ^LICENSE\.md$
 ^\.gitignore$
+^\.github$
 ^README\.md$
 ^cran-comments\.md$
 ^_pkgdown\.yml$

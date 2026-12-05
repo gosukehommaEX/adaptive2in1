@@ -346,7 +346,7 @@ Go probability, expected sample size, test size and power of the five
 tests against the cutpoint, at all values of the observed difference in
 proportions at the interim analysis, for Case A ($p_1 = 0.6$, $p_2 = 0.2$,
 $N_3^* = 60$), Case B (0.6, 0.3, 120) and Case C (0.6, 0.4, 300) with
-$\pi_1 = \pi_2 = 0.3$ and $\alpha_2 = \alpha_3 = 0.025$. The grey band in
+$\pi_1 = \pi_2 = 0.3$ and $\alpha_2 = \alpha_3 = 0.025$. The gray band in
 each panel is $\delta \le C \le 1.5\delta$, with $\delta = p_1 - p_2$, as in
 the article.
 

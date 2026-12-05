@@ -13,7 +13,7 @@
   `bcr_2in1()`, `fulldata_2in1()` (a ROC curve when the null design is
   given) and `graph_2in1()`, and for the operating characteristics and
   type I error rates of designs created by `design_kin1()`. They return
-  ggplot objects and use the colours of the package logo.
+  ggplot objects and use the colors of the package logo.
 * New `print()` methods for `scan_2in1()` and `path_kin1()`.
 * The vignettes draw their figures with the new methods;
   `vignette("enrichment")` adds the ROC curve of the full data strategy
@@ -31,9 +31,13 @@
   argument, so the steps can be chained with the native pipe `|>`. The
   examples of the README use it, and `vignette("adaptive2in1")` has a new
   section "Working with the pipe".
-* The pkgdown site has a cheat sheet in the colours of the package logo.
+* The pkgdown site has a cheat sheet in the colors of the package logo.
   Its code is run, and its figures are drawn, by
   `pkgdown/cheatsheet/make_cheatsheet.R`.
+* In the diagram drawn by `plot()` for a design, the labels of the
+  decision to stay and to expand take the colors of the Phase 2 and the
+  Phase 3 paths.
+* `citation("adaptive2in1")` gives the references to cite for the package.
 
 # adaptive2in1 0.3.0
 

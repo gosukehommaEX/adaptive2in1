@@ -1,5 +1,9 @@
 # adaptive2in1 <img src="man/figures/logo.png" align="right" height="139" alt="" />
 
+<!-- badges: start -->
+[![R-CMD-check](https://github.com/gosukehommaEX/adaptive2in1/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/gosukehommaEX/adaptive2in1/actions/workflows/R-CMD-check.yaml)
+<!-- badges: end -->
+
 **Design and Analysis of 2-in-1 Adaptive Phase 2/3 Designs**
 
 ## Overview

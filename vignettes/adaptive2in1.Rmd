@@ -83,7 +83,7 @@ maximum sample size by the exact calculation are described in
 
 Each function takes the result of the previous step as its first
 argument: an endpoint is the argument `y` of `design_2in1()`, a design is
-the first argument of the functions that evaluate or analyse it, and
+the first argument of the functions that evaluate or analyze it, and
 their results go to `plot()`. The steps can therefore be chained with the
 native pipe `|>` of R. The chain below draws the curves of the design of
 the previous section over all attainable cutpoints for two tests.

@@ -44,7 +44,7 @@ decision, several decision endpoints, several hypotheses with fixed
 al., 2024) and several hypotheses tested by a graph, for example several
 endpoints or treatment arms (Jin and Zhang, 2021, 2022). The design is
 evaluated by \code{\link{oc_2in1}} and \code{\link{type1_2in1}} and
-analysed by \code{\link{analyze_2in1}}.
+analyzed by \code{\link{analyze_2in1}}.
 }
 \details{
 All statistics are jointly normal with unit variances, means \code{mean}

@@ -42,6 +42,7 @@ Contemporary Clinical Trials, 95, 106053.
 \seealso{
 Useful links:
 \itemize{
+  \item \url{https://gosukehommaEX.github.io/adaptive2in1/}
   \item \url{https://github.com/gosukehommaEX/adaptive2in1}
   \item Report bugs at \url{https://github.com/gosukehommaEX/adaptive2in1/issues}
 }
